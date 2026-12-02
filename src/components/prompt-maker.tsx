@@ -330,12 +330,11 @@ export function PromptMaker() {
         </div>
 
         {career ? (
-          <div className="mt-8">
-            <h3 className="text-xl font-bold">이런 문제는 어때요?</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              고른 뒤 내 경험에 맞게 바꿔 쓰세요. 관련 직업: {career.jobs.join(", ")}
-            </p>
-            <div className="mt-4 grid gap-3 lg:grid-cols-3">
+          // 예시는 민트색 바탕의 구역에 흰 카드로 올려, 아래 입력칸과 한눈에 구분되게 한다.
+          <div className="mt-6 rounded-[24px] bg-accent p-5 sm:p-7 lg:p-8">
+            <h3 className="text-xl font-bold lg:text-2xl">{career.field}에서 이런 문제는 어때요?</h3>
+            <p className="mt-1.5">하나를 누르면 아래 칸에 들어갑니다. 다시 누르면 취소됩니다. 관련 직업: {career.jobs.join(", ")}</p>
+            <div className="mt-5 grid gap-3 lg:grid-cols-3 lg:gap-4">
               {career.situations.map((s) => {
                 const on = data.who === s.who && data.problem === s.problem;
                 return (
@@ -343,14 +342,26 @@ export function PromptMaker() {
                     key={s.problem}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => patch({ who: s.who, problem: s.problem })}
+                    // 고른 예시를 한 번 더 누르면 선택이 풀리고 아래 칸도 비워진다.
+                    onClick={() => patch(on ? { who: "", problem: "" } : { who: s.who, problem: s.problem })}
                     className={cn(
-                      "rounded-[20px] border p-5 text-left transition-colors duration-150",
-                      on ? "border-foreground bg-accent" : "border-input hover:bg-card",
+                      "flex h-full flex-col rounded-[20px] border-2 bg-background p-5 text-left transition-colors duration-150 lg:p-6",
+                      on ? "border-foreground" : "border-transparent hover:border-input",
                     )}
                   >
-                    <span className="block text-sm font-semibold text-sky">{s.who}</span>
-                    <span className="mt-1.5 block leading-[1.6]">{s.problem}</span>
+                    <span className="flex items-center justify-between gap-3">
+                      <span className="rounded-lg bg-primary px-2.5 py-1 text-sm font-bold">{s.who}</span>
+                      <span
+                        className={cn(
+                          "grid size-7 shrink-0 place-items-center rounded-full border-2",
+                          on ? "border-foreground bg-foreground text-background" : "border-input",
+                        )}
+                        aria-hidden="true"
+                      >
+                        {on && <Check className="size-4" strokeWidth={3.5} />}
+                      </span>
+                    </span>
+                    <span className="mt-4 block text-lg font-semibold leading-[1.55]">{s.problem}</span>
                   </button>
                 );
               })}
@@ -362,7 +373,9 @@ export function PromptMaker() {
           </p>
         )}
 
-        <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <h3 className="mt-12 text-xl font-bold lg:mt-14 lg:text-2xl">내 앱은 이렇게 정합니다</h3>
+        <p className="mt-1.5 text-muted-foreground">예시를 골랐다면 내 경험에 맞게 고쳐 쓰세요. 처음부터 직접 써도 됩니다.</p>
+        <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div>
             <label htmlFor="who" className="font-bold">
               누가 쓰는 앱인가요?
