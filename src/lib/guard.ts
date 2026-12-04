@@ -12,7 +12,7 @@ import "server-only";
  * Upstash Redis 같은 공유 저장소로 바꾼다.
  */
 
-type Kind = "suggest" | "flow" | "design" | "finalize";
+type Kind = "suggest" | "flow" | "finalize";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -22,7 +22,6 @@ const DAY = 24 * HOUR;
 const perIpPerHour: Record<Kind, number> = {
   suggest: Number(process.env.LIMIT_SUGGEST_PER_HOUR ?? 200),
   flow: Number(process.env.LIMIT_FLOW_PER_HOUR ?? 200),
-  design: Number(process.env.LIMIT_DESIGN_PER_HOUR ?? 200),
   finalize: Number(process.env.LIMIT_FINALIZE_PER_HOUR ?? 200),
 };
 const globalPerDay = Number(process.env.LIMIT_TOTAL_PER_DAY ?? 2000);

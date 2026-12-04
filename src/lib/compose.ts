@@ -52,13 +52,20 @@ export function flowText(d: MakerData) {
     .join("\n");
 }
 
-/** 4단계의 결과: 학생이 고른 색과 분위기. 고른 것이 없으면 빈 배열. */
+/** 색을 AI에게 맡겼을 때 최종 프롬프트에 들어가는 문장. 이 사이트에서는 AI를 부르지 않는다. */
+export const COLOR_BY_AI = "- 색: 메인 색과 포인트 색은 네가 이 앱의 주제와 쓰는 사람에게 어울리게 골라 줘.";
+
+/** 4단계의 결과: 학생이 고른 색과 분위기. "AI에게 맡기기"면 색을 맡긴다는 문장이 들어간다. */
 export function designLines(d: MakerData) {
-  const main = findMain(d.mainColor);
-  const point = findPoint(d.pointColor);
   const lines: string[] = [];
-  if (main) lines.push(`- 메인 색: ${main.name} (${main.hex}). 화면의 넓은 바탕에 쓴다.`);
-  if (point) lines.push(`- 포인트 색: ${point.name} (${point.hex}). 버튼과 강조할 곳에 쓴다.`);
+  if (d.mode4 === "ai") {
+    lines.push(COLOR_BY_AI);
+  } else {
+    const main = findMain(d.mainColor);
+    const point = findPoint(d.pointColor);
+    if (main) lines.push(`- 메인 색: ${main.name} (${main.hex}). 화면의 넓은 바탕에 쓴다.`);
+    if (point) lines.push(`- 포인트 색: ${point.name} (${point.hex}). 버튼과 강조할 곳에 쓴다.`);
+  }
   if (d.mood) lines.push(`- 분위기: ${d.mood} 느낌`);
   return lines;
 }

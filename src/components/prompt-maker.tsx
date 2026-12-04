@@ -42,7 +42,6 @@ import {
 import {
   fetchStatus,
   getClassCode,
-  requestDesign,
   requestFinalize,
   requestFlow,
   requestSuggest,
@@ -327,7 +326,7 @@ export function PromptMaker() {
 
   const [ai, setAi] = useState<{ aiReady: boolean; codeRequired: boolean } | null>(null);
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState<"" | "suggest" | "flow" | "design" | "final">("");
+  const [busy, setBusy] = useState<"" | "suggest" | "flow" | "final">("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [custom, setCustom] = useState("");
@@ -378,7 +377,7 @@ export function PromptMaker() {
   const signal = () => aborter.current?.signal;
 
   /** AI 호출의 공통 처리: 동시에 하나만, 오류는 그 단계 아래에 보여 준다. */
-  async function run(kind: "suggest" | "flow" | "design" | "final", job: () => Promise<void>) {
+  async function run(kind: "suggest" | "flow" | "final", job: () => Promise<void>) {
     if (busy) return;
     setBusy(kind);
     setErrors((e) => ({ ...e, [kind]: "" }));
@@ -455,13 +454,6 @@ export function PromptMaker() {
       patch({ flow: steps.map((s, i) => `${i + 1}. ${s}`).join("\n") });
     });
   }
-
-  /* 4단계 */
-  const pickDesign = () =>
-    run("design", async () => {
-      const r = await requestDesign(prompt2, code.trim(), signal());
-      patch({ mainColor: r.mainId, pointColor: r.pointId, mood: r.mood, designReason: r.reason });
-    });
 
   /* 5단계 */
   function showFinal() {
@@ -993,9 +985,9 @@ export function PromptMaker() {
       {/* ───── 4단계: 디자인 정하기 ───── */}
       <section aria-labelledby="step4" hidden={data.step !== 4}>
         <StepHead n={4} title="디자인 정하기" sub="내 앱의 색 두 가지와 분위기를 정해요." />
-        <ModeTabs value={data.mode4} onChange={(m) => patch({ mode4: m })} />
+        <ModeTabs value={data.mode4} onChange={(m) => patch({ mode4: m })} helpLabel="AI에게 맡기기" />
 
-        <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-10">
+        <div className={cn("mt-6 grid gap-8 lg:gap-10", data.mode4 === "self" && "lg:grid-cols-[minmax(0,1fr)_320px]")}>
           <div>
             {data.mode4 === "self" ? (
               <>
@@ -1008,51 +1000,25 @@ export function PromptMaker() {
                     hint="화면의 넓은 바탕에 쓰는 색"
                     options={mainColors}
                     value={data.mainColor}
-                    onPick={(id) => patch({ mainColor: id, designReason: "" })}
+                    onPick={(id) => patch({ mainColor: id })}
                   />
                   <Swatches
                     label="포인트 색"
                     hint="버튼과 강조할 곳에 쓰는 색"
                     options={pointColors}
                     value={data.pointColor}
-                    onPick={(id) => patch({ pointColor: id, designReason: "" })}
+                    onPick={(id) => patch({ pointColor: id })}
                   />
                 </div>
               </>
-            ) : !aiReady && ai ? (
-              <AiOff />
             ) : (
-              <>
-                <p className="leading-relaxed">2단계에서 정한 앱에 어울리는 색 두 가지와 분위기를 AI가 골라 줘요.</p>
-                <button
-                  type="button"
-                  onClick={pickDesign}
-                  disabled={Boolean(busy) || needCode || prompt2.length < 10}
-                  className="btn-primary mt-4"
-                >
-                  {busy === "design" ? "AI가 고르는 중…" : data.designReason ? "다시 골라 달라고 하기" : "AI가 색 골라 주기"}
-                </button>
-                {prompt2.length < 10 && <p className="mt-2 text-sm text-muted-foreground">2단계를 먼저 마쳐 주세요.</p>}
-                {busy === "design" && (
-                  <div className="mt-4">
-                    <AiLoading
-                      compact
-                      expectedSeconds={6}
-                      messages={["내 앱에 어울리는 색을 찾고 있어요", "두 색이 잘 어울리는지 보는 중이에요"]}
-                    />
-                  </div>
-                )}
-                {errorBox("design")}
-                {busy !== "design" && data.designReason && (
-                  <div className="mt-6 rounded-[20px] bg-accent p-6">
-                    <p className="text-sm font-bold text-sky">AI가 고른 이유</p>
-                    <p className="mt-1.5 text-lg font-semibold leading-[1.6]">{data.designReason}</p>
-                    <p className="mt-3 text-sm text-muted-foreground">
-                      마음에 들지 않으면 다시 골라 달라고 하거나, <b>내가 작성하기</b>에서 직접 바꿀 수 있어요.
-                    </p>
-                  </div>
-                )}
-              </>
+              <div className="rounded-[20px] bg-accent p-6">
+                <p className="text-lg font-bold">색은 캔바 AI가 골라요</p>
+                <p className="mt-1.5 leading-relaxed">
+                  최종 프롬프트에 “이 앱에 어울리는 색을 네가 골라 줘”라고 적혀요. 어떤 색이 나올지는 캔바에서 앱을 만들 때 알 수
+                  있어요.
+                </p>
+              </div>
             )}
 
             <div className="mt-8">
@@ -1078,14 +1044,13 @@ export function PromptMaker() {
                 })}
               </div>
             </div>
-            <p className="mt-6 text-sm text-muted-foreground">
-              아무것도 고르지 않으면 색과 분위기를 AI가 정하도록 최종 프롬프트에 적혀요.
-            </p>
           </div>
 
-          <div className="lg:sticky lg:top-40 lg:self-start">
-            <DesignPreview main={main} point={point} mood={data.mood} />
-          </div>
+          {data.mode4 === "self" && (
+            <div className="lg:sticky lg:top-40 lg:self-start">
+              <DesignPreview main={main} point={point} mood={data.mood} />
+            </div>
+          )}
         </div>
       </section>
 

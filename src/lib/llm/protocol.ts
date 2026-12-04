@@ -17,14 +17,6 @@ export type Suggestion = {
   praise: string;
 };
 
-/** 4단계 보조 결과: AI가 고른 색과 분위기 */
-export type DesignPick = {
-  mainId: string;
-  pointId: string;
-  mood: string;
-  reason: string;
-};
-
 /** 마지막 단계 결과: 최종 프롬프트 */
 export type FinalResult = {
   finalPrompt: string;

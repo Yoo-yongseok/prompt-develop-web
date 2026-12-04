@@ -1,4 +1,4 @@
-import type { DesignPick, FinalResult, Suggestion } from "@/lib/llm/protocol";
+import type { FinalResult, Suggestion } from "@/lib/llm/protocol";
 
 /** 브라우저에서 우리 서버의 AI API를 부르는 함수들. LLM을 직접 부르지 않는다. */
 
@@ -110,9 +110,4 @@ export function requestFinalize(
   signal?: AbortSignal,
 ) {
   return post<FinalResult>("/api/finalize", input, code, signal);
-}
-
-/** 4단계 보조: 앱에 어울리는 색 두 가지와 분위기를 AI가 골라 준다. */
-export function requestDesign(prompt: string, code: string, signal?: AbortSignal) {
-  return post<DesignPick>("/api/design", { prompt }, code, signal);
 }

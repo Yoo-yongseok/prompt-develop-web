@@ -38,13 +38,11 @@ export type MakerData = {
   /** AI 도움 받기: 순서를 적은 글 */
   flow: string;
 
-  // 4단계: 디자인 정하기
+  // 4단계: 디자인 정하기 (ai는 색을 앱을 만드는 AI에게 맡긴다는 뜻. 여기서 AI를 부르지 않는다)
   mode4: Mode;
   mainColor: string;
   pointColor: string;
   mood: string;
-  /** AI가 색을 골랐을 때의 이유 */
-  designReason: string;
 
   // 5단계: 완성하기
   mode5: Mode;
@@ -78,7 +76,6 @@ export const emptyMaker: MakerData = {
   mainColor: "",
   pointColor: "",
   mood: "",
-  designReason: "",
   mode5: "self",
   appName: "",
   result: null,
@@ -137,7 +134,6 @@ export function loadMaker(): MakerData {
       mainColor: str(d.mainColor),
       pointColor: str(d.pointColor),
       mood: str(d.mood),
-      designReason: str(d.designReason),
       mode5: mode(d.mode5),
       appName: str(d.appName),
       result: d.result && typeof d.result.finalPrompt === "string" ? d.result : null,
