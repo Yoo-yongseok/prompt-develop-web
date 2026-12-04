@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AiLoading } from "@/components/ai-loading";
 import { careers, noCareerYet } from "@/content/careers";
 import { assembleFinal, type Feature } from "@/lib/llm/protocol";
 import {
@@ -459,7 +460,6 @@ export function PromptMaker() {
             <button type="button" onClick={suggest} disabled={!canSuggest || suggesting || needCode} className="btn-primary">
               {suggesting ? "AI가 읽는 중…" : data.suggestion ? "다시 제안받기" : "기능 제안받기"}
             </button>
-            {suggesting && <span className="text-sm text-muted-foreground">10~20초 걸립니다. 여럿이 함께 누르면 조금 더 걸립니다.</span>}
           </div>
         )}
 
@@ -470,10 +470,17 @@ export function PromptMaker() {
         )}
 
         {suggesting && (
-          <div className="mt-6 space-y-3" aria-hidden="true">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="h-20 animate-pulse rounded-[20px] bg-card" />
-            ))}
+          <div className="mt-6">
+            <AiLoading
+              expectedSeconds={15}
+              messages={[
+                "AI가 내 글을 읽고 있어요",
+                "문제를 해결할 기능을 떠올리는 중이에요",
+                "기능을 다섯 가지로 정리하고 있어요",
+                "거의 다 됐어요",
+              ]}
+              note="보통 10~20초 걸려요. 여럿이 함께 누르면 조금 더 걸립니다."
+            />
           </div>
         )}
 
@@ -615,6 +622,15 @@ export function PromptMaker() {
             </button>
           </div>
         )}
+        {drafting && (
+          <div className="mt-3">
+            <AiLoading
+              compact
+              expectedSeconds={7}
+              messages={["정한 기능을 살펴보는 중이에요", "앱을 쓰는 순서를 적고 있어요"]}
+            />
+          </div>
+        )}
         {draftError && (
           <p role="alert" className="mt-3 rounded-xl border border-destructive/60 px-5 py-4 leading-relaxed">
             {draftError}
@@ -659,7 +675,6 @@ export function PromptMaker() {
               합쳐서 최종 프롬프트 만들기
             </button>
           )}
-          {finalizing && <span className="text-sm text-muted-foreground">20~40초 걸립니다. 기다리는 동안 다시 누르지 않아도 됩니다.</span>}
           {!finalizing && !canFinalize && (
             <span className="text-sm text-muted-foreground">
               {data.prompt.trim().length < 10 ? "2단계를 먼저 마쳐 주세요." : "앱을 쓰는 순서를 10자 이상 써 주세요."}
@@ -676,7 +691,20 @@ export function PromptMaker() {
           </div>
         )}
 
-        {finalizing && <div className="mt-6 h-72 animate-pulse rounded-[20px] bg-card" aria-hidden="true" />}
+        {finalizing && (
+          <div className="mt-6">
+            <AiLoading
+              expectedSeconds={30}
+              messages={[
+                "정한 기능과 화면 순서를 합치고 있어요",
+                "어떤 디자인이 어울릴지 고르는 중이에요",
+                "최종 프롬프트로 정리하고 있어요",
+                "거의 다 됐어요",
+              ]}
+              note="보통 20~40초 걸려요. 기다리는 동안 다시 누르지 않아도 됩니다."
+            />
+          </div>
+        )}
 
         {!finalizing && finalText && (
           <div className="mt-10">

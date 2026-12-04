@@ -166,7 +166,37 @@
   }
 }
 
+/* AI를 기다리는 동안의 움직임: 점 세 개가 차례로 튀고, 안내 문장이 바뀔 때 살짝 떠오른다 */
+@keyframes ai-bounce {
+  0%,
+  70%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  35% {
+    transform: translateY(-9px);
+    opacity: 1;
+  }
+}
+@keyframes ai-rise {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
 @layer components {
+  .ai-dot {
+    animation: ai-bounce 1.15s ease-in-out infinite;
+  }
+  .ai-msg {
+    animation: ai-rise 0.35s ease-out both;
+  }
   /* 넓은 모니터에서 양옆이 비어 보이지 않도록 폭을 넉넉하게 잡는다 */
   .wrap {
     @apply mx-auto w-full max-w-[1360px] px-5 sm:px-8 lg:px-12;
