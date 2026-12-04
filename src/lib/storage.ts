@@ -21,6 +21,8 @@ export type MakerData = {
   prompt: string;
   // 3단계: 화면 순서
   flow: string;
+  /** 학생이 정한 앱 이름. 비워 두면 AI가 정하도록 최종 프롬프트에 적는다. */
+  appName: string;
   result: FinalResult | null;
   /** 학생이 검토한 최종 프롬프트 */
   finalPrompt: string;
@@ -35,12 +37,13 @@ export const emptyMaker: MakerData = {
   chosen: [],
   prompt: "",
   flow: "",
+  appName: "",
   result: null,
   finalPrompt: "",
 };
 
 export function isEmpty(d: MakerData) {
-  return !d.fieldId && !d.who && !d.problem && !d.ask && !d.prompt && !d.flow && !d.finalPrompt;
+  return !d.fieldId && !d.who && !d.problem && !d.ask && !d.prompt && !d.flow && !d.appName && !d.finalPrompt;
 }
 
 export function loadMaker(): MakerData {
@@ -58,6 +61,7 @@ export function loadMaker(): MakerData {
       chosen: Array.isArray(d.chosen) ? d.chosen : [],
       prompt: str(d.prompt),
       flow: str(d.flow),
+      appName: str(d.appName),
       result: d.result && typeof d.result.finalPrompt === "string" ? d.result : null,
       finalPrompt: str(d.finalPrompt),
     };

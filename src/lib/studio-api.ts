@@ -104,6 +104,6 @@ export function requestFlow(prompt: string, code: string, signal?: AbortSignal) 
 }
 
 /** 3단계: 정한 프롬프트와 이용 순서를 보내 최종 프롬프트를 받는다. */
-export function requestFinalize(prompt: string, flow: string, code: string, signal?: AbortSignal) {
-  return post<FinalResult>("/api/finalize", { prompt, flow }, code, signal);
+export function requestFinalize(prompt: string, flow: string, appName: string, code: string, signal?: AbortSignal) {
+  return post<FinalResult>("/api/finalize", { prompt, flow, appName }, code, signal);
 }

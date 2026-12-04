@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { callAi, getClient, MODEL } from "./client";
-import { ensureMobileRule, MOBILE_RULE, type FinalResult } from "./protocol";
+import { assembleFinal, MOBILE_RULE, type FinalResult } from "./protocol";
 import type { LlmResult } from "./suggest";
 
 /** 3단계: 학생이 정한 기능과 학생이 적은 이용 순서를 합쳐 Canva Code에 넣을 최종 프롬프트로 정리한다. */
@@ -19,12 +19,14 @@ const SYSTEM = `당신은 중학교 3학년 학생의 앱 아이디어를 Canva 
 - 이용 순서에 빠진 연결이 있으면(예: 저장한 뒤 어느 화면으로 가는지) 가장 자연스러운 것으로 채우고, 그 문장 끝에 "(AI 제안 기본값)"을 붙입니다.
 - 기능은 학생이 고른 것만 넣습니다. 새 기능을 더하지 마세요. 이용 순서에만 나오는 행동이 있으면 그 행동에 필요한 만큼만 반영합니다.
 - 학생의 표현과 의도를 바꾸지 마세요.
+- 앱 이름은 쓰지 마세요. 앱 이름과 완성도에 대한 요구는 이 글의 앞뒤에 따로 붙습니다. [완성도] 같은 소제목을 새로 만들지 마세요.
+- [화면과 이용 순서]의 각 줄은 사용자가 그 화면에서 보는 것과 누르는 것만 적습니다. 기능 설명을 그대로 옮겨 적어 같은 말을 되풀이하지 말고, "손님에게 보여 준다"처럼 화면 밖에서 일어나는 일은 적지 않습니다.
 
-finalPrompt의 구성 (마크다운 기호 #, ** 없이 일반 글, 줄바꿈, "-" 목록, [대괄호 소제목]만 사용. 35줄을 넘기지 않음)
+finalPrompt의 구성 (마크다운 기호 #, ** 없이 일반 글, 줄바꿈, "-" 목록, [대괄호 소제목]만 사용. 40줄을 넘기지 않음)
 - 첫 문단: 누구를 위한 어떤 앱인지
 - [기능]: 기능마다 무엇을 하면 무엇이 보이는지
 - [화면과 이용 순서]: 학생이 적은 순서대로 번호를 매겨, 각 단계의 화면에 무엇이 보이고 무엇을 누르면 어디로 가는지
-- [디자인]: 학생이 정한 것이 있으면 그대로. 없으면 분야와 사용 대상에 어울리는 색과 분위기를 한두 줄로 제안하고 "(AI 제안 기본값)"을 붙임
+- [디자인]: 이 앱에서 가장 공들일 부분입니다. 대상이 중학생이라 예쁘고 멋있어 보이는 것이 중요합니다. 학생이 정한 색이나 분위기가 있으면 그대로 살리고, 3~5줄로 구체적으로 씁니다. 바탕색과 포인트 색(색 이름으로), 전체 분위기, 카드와 버튼의 모양, 이 앱의 주제가 드러나는 꾸밈 요소(그림, 아이콘, 무늬 등) 하나를 적습니다. 학생이 정하지 않아 당신이 채운 줄에는 "(AI 제안 기본값)"을 붙입니다.
 - [조건]: 첫 줄에 다음 문장을 한 글자도 바꾸지 말고 그대로 넣음: "${MOBILE_RULE}". 그 아래에 모든 버튼이 실제로 작동할 것, 한국어로 만들 것, 이름이나 연락처 같은 개인정보를 입력받지 않을 것. 여기에 이 앱에서 가장 일어나기 쉬운 잘못된 입력 두 가지와 그때 화면에 보여 줄 안내를 더함
 
 changes
@@ -44,6 +46,7 @@ const Schema = z.object({
 export async function finalizePrompt(
   prompt: string,
   flow: string,
+  appName: string,
 ): Promise<LlmResult<FinalResult>> {
   const response = await callAi(() =>
     getClient().messages.parse({
@@ -65,7 +68,7 @@ export async function finalizePrompt(
   if (response.stop_reason === "max_tokens")
     return { ok: false, reason: "truncated" };
   if (!response.parsed_output) return { ok: false, reason: "unparsed" };
-  // 모델이 모바일 조건을 빠뜨리거나 바꿔 써도 최종 프롬프트에는 반드시 들어가게 한다.
+  // 앱 이름, 모바일 조건, 완성도 요구는 모델에 맡기지 않고 여기서 붙인다. 빠지거나 바뀌지 않게 하기 위해서다.
   const out = response.parsed_output;
-  return { ok: true, data: { ...out, finalPrompt: ensureMobileRule(out.finalPrompt) } };
+  return { ok: true, data: { ...out, finalPrompt: assembleFinal(out.finalPrompt, appName) } };
 }

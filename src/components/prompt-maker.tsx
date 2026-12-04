@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { careers, noCareerYet } from "@/content/careers";
-import { ensureMobileRule, type Feature } from "@/lib/llm/protocol";
+import { assembleFinal, type Feature } from "@/lib/llm/protocol";
 import {
   clearMaker,
   copyText,
@@ -87,6 +87,7 @@ function buildTxt(d: MakerData) {
   if (d.chosen.length) for (const f of d.chosen) lines.push(`- ${f.name}${f.detail ? `: ${f.detail}` : ""}`);
   else lines.push("(고르지 않음)");
   lines.push("", "■ 3단계: 내가 적은 앱 이용 순서", d.flow.trim() || "(쓰지 않음)", "");
+  lines.push(`앱 이름: ${d.appName.trim() || "(AI가 정하도록 맡김)"}`, "");
   lines.push("■ 최종 프롬프트 (Canva Code에 붙여 넣기)", d.finalPrompt.trim() || d.prompt.trim() || "(아직 없음)", "");
   return lines.join("\n");
 }
@@ -244,7 +245,13 @@ export function PromptMaker() {
     setFinalError(null);
     try {
       setClassCode(code.trim());
-      const r = await requestFinalize(data.prompt.trim(), data.flow.trim(), code.trim(), aborter.current?.signal);
+      const r = await requestFinalize(
+        data.prompt.trim(),
+        data.flow.trim(),
+        data.appName.trim(),
+        code.trim(),
+        aborter.current?.signal,
+      );
       setData((d) => ({ ...d, result: r, finalPrompt: r.finalPrompt }));
       window.setTimeout(() => finalRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
     } catch (e) {
@@ -259,7 +266,7 @@ export function PromptMaker() {
   function mergeByHand() {
     patch({
       result: null,
-      finalPrompt: ensureMobileRule(`${data.prompt.trim()}\n\n[화면과 이용 순서]\n${data.flow.trim()}`),
+      finalPrompt: assembleFinal(`${data.prompt.trim()}\n\n[화면과 이용 순서]\n${data.flow.trim()}`, data.appName),
     });
   }
 
@@ -631,7 +638,22 @@ export function PromptMaker() {
           처음 보는 화면, 누르는 것, 그다음 나오는 화면 순서로 쓰세요. 어렵다면 AI의 제안을 받아 내 생각대로 고쳐도 됩니다.
         </p>
 
-        <div className="mt-5 flex flex-wrap items-center gap-4">
+        <div className="mt-8 max-w-[560px]">
+          <label htmlFor="appName" className="font-bold">
+            앱 이름
+          </label>
+          <input
+            id="appName"
+            value={data.appName}
+            onChange={(e) => patch({ appName: e.target.value })}
+            maxLength={30}
+            placeholder="예: 용돈 지킴이"
+            className="mt-2 h-14 w-full rounded-xl border border-input bg-background px-4 focus:border-ring focus:outline-none"
+          />
+          <p className="mt-2 text-sm text-muted-foreground">비워 두면 AI가 어울리는 이름을 정해 줍니다.</p>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center gap-4">
           {aiReady ? (
             <button type="button" onClick={finalize} disabled={!canFinalize || finalizing || needCode} className="btn-primary">
               {finalizing ? "AI가 정리하는 중…" : data.result ? "다시 정리하기" : "최종 프롬프트 만들기"}
