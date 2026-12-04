@@ -32,6 +32,7 @@ import {
   flowText,
   introFrom,
   mainPicked,
+  pickedColor,
   pointPicked,
   selfFinal,
   step2Prompt,
@@ -249,7 +250,7 @@ function Swatches({
   onCustom: (v: string) => void;
 }) {
   const id = `custom-${label.replace(/\s/g, "")}`;
-  const hex = /^#?([0-9a-f]{6})$/i.exec(custom.trim());
+  const shown = pickedColor(undefined, custom)?.hex ?? "";
   return (
     <div>
       <p className="text-lg font-bold">{label}</p>
@@ -294,13 +295,13 @@ function Swatches({
         <label className="chip flex h-12 cursor-pointer items-center gap-2 text-sm">
           <span
             className="size-5 rounded-full border border-black/15"
-            style={{ background: hex ? `#${hex[1]}` : "#FFFFFF" }}
+            style={{ background: shown || "#FFFFFF" }}
             aria-hidden="true"
           />
           색상표에서 고르기
           <input
             type="color"
-            value={hex ? `#${hex[1].toLowerCase()}` : "#ffffff"}
+            value={shown ? shown.toLowerCase() : "#ffffff"}
             onChange={(e) => onCustom(e.target.value.toUpperCase())}
             className="sr-only"
             aria-label={`${label} 색상표`}
