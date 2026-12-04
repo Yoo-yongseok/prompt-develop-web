@@ -2,7 +2,7 @@
  * 학생이 단계마다 정한 내용을 프롬프트의 조각으로 바꾸는 함수들.
  * AI를 부르지 않는다. "내가 작성하기"만으로도 최종 프롬프트가 완성되게 하는 부분이다.
  */
-import { findMain, findPoint } from "@/content/design";
+import { findMain, findPoint, type ColorOption } from "@/content/design";
 import type { Feature } from "@/lib/llm/protocol";
 import { assembleFinal, MOBILE_RULE } from "@/lib/llm/protocol";
 import type { MakerData } from "@/lib/storage";
@@ -52,6 +52,25 @@ export function flowText(d: MakerData) {
     .join("\n");
 }
 
+/** 고른 색. hex가 비어 있으면 이름만 적은 색이라 화면에 칠해 보여 줄 수 없다. */
+export type Picked = { name: string; hex: string };
+
+/** 직접 적은 색이 있으면 그것을, 없으면 보기에서 고른 색을 돌려준다. "#7ED957"처럼 색 코드를 적으면 칠할 수 있다. */
+export function pickedColor(option: ColorOption | undefined, custom: string): Picked | undefined {
+  const c = custom.trim();
+  if (c) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(c);
+    if (m) return { name: `#${m[1].toUpperCase()}`, hex: `#${m[1].toUpperCase()}` };
+    return { name: c, hex: "" };
+  }
+  return option ? { name: option.name, hex: option.hex } : undefined;
+}
+
+export const mainPicked = (d: MakerData) => pickedColor(findMain(d.mainColor), d.mainCustom);
+export const pointPicked = (d: MakerData) => pickedColor(findPoint(d.pointColor), d.pointCustom);
+
+const colorText = (c: Picked) => (c.hex && c.hex !== c.name ? `${c.name} (${c.hex})` : c.name);
+
 /** 색을 AI에게 맡겼을 때 최종 프롬프트에 들어가는 문장. 이 사이트에서는 AI를 부르지 않는다. */
 export const COLOR_BY_AI = "- 색: 메인 색과 포인트 색은 네가 이 앱의 주제와 쓰는 사람에게 어울리게 골라 줘.";
 
@@ -61,10 +80,10 @@ export function designLines(d: MakerData) {
   if (d.mode4 === "ai") {
     lines.push(COLOR_BY_AI);
   } else {
-    const main = findMain(d.mainColor);
-    const point = findPoint(d.pointColor);
-    if (main) lines.push(`- 메인 색: ${main.name} (${main.hex}). 화면의 넓은 바탕에 쓴다.`);
-    if (point) lines.push(`- 포인트 색: ${point.name} (${point.hex}). 버튼과 강조할 곳에 쓴다.`);
+    const main = mainPicked(d);
+    const point = pointPicked(d);
+    if (main) lines.push(`- 메인 색: ${colorText(main)}. 화면의 넓은 바탕에 쓴다.`);
+    if (point) lines.push(`- 포인트 색: ${colorText(point)}. 버튼과 강조할 곳에 쓴다.`);
   }
   if (d.mood) lines.push(`- 분위기: ${d.mood} 느낌`);
   return lines;

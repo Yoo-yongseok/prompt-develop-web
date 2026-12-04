@@ -24,9 +24,19 @@ import {
 import { toast } from "sonner";
 import { AiLoading } from "@/components/ai-loading";
 import { careers, noCareerYet } from "@/content/careers";
-import { findMain, findPoint, mainColors, moods, pointColors, textOn, type ColorOption } from "@/content/design";
+import { mainColors, moods, pointColors, textOn, type ColorOption } from "@/content/design";
 import { featureIdeas, screenTemplates } from "@/content/templates";
-import { composeFromChosen, designLines, flowText, introFrom, selfFinal, step2Prompt } from "@/lib/compose";
+import {
+  composeFromChosen,
+  designLines,
+  flowText,
+  introFrom,
+  mainPicked,
+  pointPicked,
+  selfFinal,
+  step2Prompt,
+  type Picked,
+} from "@/lib/compose";
 import type { Feature } from "@/lib/llm/protocol";
 import {
   clearMaker,
@@ -226,13 +236,20 @@ function Swatches({
   options,
   value,
   onPick,
+  custom,
+  onCustom,
 }: {
   label: string;
   hint: string;
   options: ColorOption[];
   value: string;
   onPick: (id: string) => void;
+  /** 보기에 없는 색을 직접 적은 글 */
+  custom: string;
+  onCustom: (v: string) => void;
 }) {
+  const id = `custom-${label.replace(/\s/g, "")}`;
+  const hex = /^#?([0-9a-f]{6})$/i.exec(custom.trim());
   return (
     <div>
       <p className="text-lg font-bold">{label}</p>
@@ -262,15 +279,45 @@ function Swatches({
           );
         })}
       </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <label htmlFor={id} className="text-sm font-bold">
+          보기에 없는 색
+        </label>
+        <input
+          id={id}
+          value={custom}
+          onChange={(e) => onCustom(e.target.value)}
+          maxLength={20}
+          placeholder="예: 연두색"
+          className="input h-12 w-44"
+        />
+        <label className="chip flex h-12 cursor-pointer items-center gap-2 text-sm">
+          <span
+            className="size-5 rounded-full border border-black/15"
+            style={{ background: hex ? `#${hex[1]}` : "#FFFFFF" }}
+            aria-hidden="true"
+          />
+          색상표에서 고르기
+          <input
+            type="color"
+            value={hex ? `#${hex[1].toLowerCase()}` : "#ffffff"}
+            onChange={(e) => onCustom(e.target.value.toUpperCase())}
+            className="sr-only"
+            aria-label={`${label} 색상표`}
+          />
+        </label>
+      </div>
     </div>
   );
 }
 
 /** 고른 두 색이 앱에서 어떻게 보일지 간단히 보여 준다. 실제 앱 화면이 아니라 색 조합 미리 보기다. */
-function DesignPreview({ main, point, mood }: { main?: ColorOption; point?: ColorOption; mood: string }) {
-  const bg = main?.hex ?? "#FFFFFF";
+function DesignPreview({ main, point, mood }: { main?: Picked; point?: Picked; mood: string }) {
+  const describe = (c?: Picked) =>
+    !c ? "아직 고르지 않음" : !c.hex ? `${c.name} (미리 보기 없음)` : c.hex === c.name ? c.hex : `${c.name} ${c.hex}`;
+  const bg = main?.hex || "#FFFFFF";
   const fg = textOn(bg);
-  const pt = point?.hex ?? "#9AA3B3";
+  const pt = point?.hex || "#9AA3B3";
   const dark = fg === "#FFFFFF";
   return (
     <div className="rounded-[24px] bg-card p-5 sm:p-6">
@@ -302,15 +349,15 @@ function DesignPreview({ main, point, mood }: { main?: ColorOption; point?: Colo
         </div>
       </div>
       <dl className="mt-4 space-y-1.5 text-sm">
-        <div className="flex items-center gap-2">
-          <span className="size-4 rounded border border-black/15" style={{ background: bg }} aria-hidden="true" />
-          <dt className="font-bold">메인 색</dt>
-          <dd className="text-muted-foreground">{main ? `${main.name} ${main.hex}` : "아직 고르지 않음"}</dd>
+        <div className="flex items-start gap-2">
+          <span className="mt-1 size-4 shrink-0 rounded border border-black/15" style={{ background: bg }} aria-hidden="true" />
+          <dt className="shrink-0 whitespace-nowrap font-bold">메인 색</dt>
+          <dd className="text-muted-foreground">{describe(main)}</dd>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="size-4 rounded border border-black/15" style={{ background: pt }} aria-hidden="true" />
-          <dt className="font-bold">포인트 색</dt>
-          <dd className="text-muted-foreground">{point ? `${point.name} ${point.hex}` : "아직 고르지 않음"}</dd>
+        <div className="flex items-start gap-2">
+          <span className="mt-1 size-4 shrink-0 rounded border border-black/15" style={{ background: pt }} aria-hidden="true" />
+          <dt className="shrink-0 whitespace-nowrap font-bold">포인트 색</dt>
+          <dd className="text-muted-foreground">{describe(point)}</dd>
         </div>
       </dl>
     </div>
@@ -371,8 +418,8 @@ export function PromptMaker() {
   const step1Done = data.who.trim().length >= 2 && data.problem.trim().length >= 5;
   const prompt2 = step2Prompt(data);
   const flow3 = flowText(data);
-  const main = findMain(data.mainColor);
-  const point = findPoint(data.pointColor);
+  const main = mainPicked(data);
+  const point = pointPicked(data);
   const canFinish = prompt2.length >= 10 && flow3.length >= 10;
   const signal = () => aborter.current?.signal;
 
@@ -999,15 +1046,19 @@ export function PromptMaker() {
                     label="메인 색"
                     hint="화면의 넓은 바탕에 쓰는 색"
                     options={mainColors}
-                    value={data.mainColor}
-                    onPick={(id) => patch({ mainColor: id })}
+                    value={data.mainCustom.trim() ? "" : data.mainColor}
+                    onPick={(id) => patch({ mainColor: id, mainCustom: "" })}
+                    custom={data.mainCustom}
+                    onCustom={(v) => patch({ mainCustom: v })}
                   />
                   <Swatches
                     label="포인트 색"
                     hint="버튼과 강조할 곳에 쓰는 색"
                     options={pointColors}
-                    value={data.pointColor}
-                    onPick={(id) => patch({ pointColor: id })}
+                    value={data.pointCustom.trim() ? "" : data.pointColor}
+                    onPick={(id) => patch({ pointColor: id, pointCustom: "" })}
+                    custom={data.pointCustom}
+                    onCustom={(v) => patch({ pointCustom: v })}
                   />
                 </div>
               </>

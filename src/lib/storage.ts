@@ -42,6 +42,9 @@ export type MakerData = {
   mode4: Mode;
   mainColor: string;
   pointColor: string;
+  /** 보기에 없는 색을 직접 적은 것. 색 이름이나 #색코드. 적으면 위의 선택보다 우선한다 */
+  mainCustom: string;
+  pointCustom: string;
   mood: string;
 
   // 5단계: 완성하기
@@ -75,6 +78,8 @@ export const emptyMaker: MakerData = {
   mode4: "self",
   mainColor: "",
   pointColor: "",
+  mainCustom: "",
+  pointCustom: "",
   mood: "",
   mode5: "self",
   appName: "",
@@ -95,6 +100,8 @@ export function isEmpty(d: MakerData) {
     !d.finalPrompt &&
     !d.mainColor &&
     !d.pointColor &&
+    !d.mainCustom &&
+    !d.pointCustom &&
     !d.mood &&
     d.selfFeatures.every((f) => !f) &&
     d.screens.every((s) => !s.name && !s.content)
@@ -133,6 +140,8 @@ export function loadMaker(): MakerData {
       mode4: mode(d.mode4),
       mainColor: str(d.mainColor),
       pointColor: str(d.pointColor),
+      mainCustom: str(d.mainCustom),
+      pointCustom: str(d.pointCustom),
       mood: str(d.mood),
       mode5: mode(d.mode5),
       appName: str(d.appName),
