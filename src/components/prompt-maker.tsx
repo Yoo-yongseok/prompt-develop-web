@@ -94,20 +94,12 @@ function buildTxt(d: MakerData) {
 
 function StepHead({ n, title, sub }: { n: number; title: string; sub: string }) {
   return (
-    <div className="flex items-start gap-4 lg:gap-5">
-      <span
-        className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-xl font-bold text-primary-foreground lg:size-12"
-        aria-hidden="true"
-      >
-        {n}
-      </span>
-      <div>
-        <h2 id={`step${n}`} className="text-2xl font-bold tracking-[-0.015em] lg:text-[2rem] lg:leading-tight">
-          <span className="sr-only">{n}단계. </span>
-          {title}
-        </h2>
-        <p className="mt-1.5 text-muted-foreground">{sub}</p>
-      </div>
+    <div className="step-head">
+      <span className="step-tag">{n}단계</span>
+      <h2 id={`step${n}`} className="step-title">
+        {title}
+      </h2>
+      <p className="mt-2.5 text-lg text-muted-foreground">{sub}</p>
     </div>
   );
 }
@@ -339,7 +331,7 @@ export function PromptMaker() {
         {career ? (
           // 예시는 민트색 바탕의 구역에 흰 카드로 올려, 아래 입력칸과 한눈에 구분되게 한다.
           <div className="mt-6 rounded-[24px] bg-accent p-5 sm:p-7 lg:p-8">
-            <h3 className="text-xl font-bold lg:text-2xl">{career.field}에서 이런 문제는 어때요?</h3>
+            <h3 className="text-2xl font-extrabold tracking-[-0.015em] lg:text-[1.75rem]">{career.field}에서 이런 문제는 어때요?</h3>
             <p className="mt-1.5">하나를 누르면 아래 칸에 들어갑니다. 다시 누르면 취소됩니다. 관련 직업: {career.jobs.join(", ")}</p>
             <div className="mt-5 grid gap-3 lg:grid-cols-3 lg:gap-4">
               {career.situations.map((s) => {
@@ -380,7 +372,9 @@ export function PromptMaker() {
           </p>
         )}
 
-        <h3 className="mt-12 text-xl font-bold lg:mt-14 lg:text-2xl">내 앱은 이렇게 정합니다</h3>
+        <h3 className="sub-title mt-12 lg:mt-14">
+          <span>내 앱은 이렇게 정합니다</span>
+        </h3>
         <p className="mt-1.5 text-muted-foreground">예시를 골랐다면 내 경험에 맞게 고쳐 쓰세요. 처음부터 직접 써도 됩니다.</p>
         <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div>
@@ -487,7 +481,9 @@ export function PromptMaker() {
           <div className="mt-8">
             <p className="rounded-[20px] bg-accent px-6 py-5 text-lg leading-[1.6]">{data.suggestion.praise}</p>
 
-            <h3 className="mt-8 text-xl font-bold">쓸 기능을 골라 보세요</h3>
+            <h3 className="sub-title mt-10">
+              <span>쓸 기능을 골라 보세요</span>
+            </h3>
             <p className="mt-1 text-sm text-muted-foreground">
               전부 고르지 않아도 됩니다. 두세 개에 집중하면 만들기 쉽습니다. 지금 {data.chosen.length}개 골랐습니다.
             </p>
@@ -556,8 +552,8 @@ export function PromptMaker() {
 
         {!suggesting && (data.suggestion || (ai && !aiReady)) && (
           <div className="mt-8">
-            <label htmlFor="prompt" className="text-xl font-bold">
-              내가 정한 프롬프트
+            <label htmlFor="prompt" className="sub-title block">
+              <span>내가 정한 프롬프트</span>
             </label>
             <p className="mt-1 text-sm text-muted-foreground">
               {data.suggestion
@@ -684,8 +680,8 @@ export function PromptMaker() {
 
         {!finalizing && finalText && (
           <div className="mt-10">
-            <label htmlFor="final" className="text-2xl font-bold tracking-[-0.015em]">
-              최종 프롬프트
+            <label htmlFor="final" className="sub-title block">
+              <span>최종 프롬프트</span>
             </label>
             <p className="mt-1 text-sm text-muted-foreground">
               다음 시간에 Canva Code에 붙여 넣을 글입니다. 마음에 들지 않는 부분은 직접 고치세요.
