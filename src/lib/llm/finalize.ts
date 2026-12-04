@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { callAi, getClient, MODEL } from "./client";
-import type { FinalResult } from "./protocol";
+import { ensureMobileRule, MOBILE_RULE, type FinalResult } from "./protocol";
 import type { LlmResult } from "./suggest";
 
 /** 3단계: 학생이 정한 기능과 학생이 적은 이용 순서를 합쳐 Canva Code에 넣을 최종 프롬프트로 정리한다. */
@@ -25,7 +25,7 @@ finalPrompt의 구성 (마크다운 기호 #, ** 없이 일반 글, 줄바꿈, "
 - [기능]: 기능마다 무엇을 하면 무엇이 보이는지
 - [화면과 이용 순서]: 학생이 적은 순서대로 번호를 매겨, 각 단계의 화면에 무엇이 보이고 무엇을 누르면 어디로 가는지
 - [디자인]: 학생이 정한 것이 있으면 그대로. 없으면 분야와 사용 대상에 어울리는 색과 분위기를 한두 줄로 제안하고 "(AI 제안 기본값)"을 붙임
-- [조건]: 모든 버튼이 실제로 작동할 것, 휴대폰 화면에서 보기 좋을 것, 한국어로 만들 것, 이름이나 연락처 같은 개인정보를 입력받지 않을 것. 여기에 이 앱에서 가장 일어나기 쉬운 잘못된 입력 두 가지와 그때 화면에 보여 줄 안내를 더함
+- [조건]: 첫 줄에 다음 문장을 한 글자도 바꾸지 말고 그대로 넣음: "${MOBILE_RULE}". 그 아래에 모든 버튼이 실제로 작동할 것, 한국어로 만들 것, 이름이나 연락처 같은 개인정보를 입력받지 않을 것. 여기에 이 앱에서 가장 일어나기 쉬운 잘못된 입력 두 가지와 그때 화면에 보여 줄 안내를 더함
 
 changes
 - 무엇을 어떻게 정리했는지 2~4개. 중학생이 이해할 쉬운 말로, 한 항목은 한 문장.
@@ -65,5 +65,7 @@ export async function finalizePrompt(
   if (response.stop_reason === "max_tokens")
     return { ok: false, reason: "truncated" };
   if (!response.parsed_output) return { ok: false, reason: "unparsed" };
-  return { ok: true, data: response.parsed_output };
+  // 모델이 모바일 조건을 빠뜨리거나 바꿔 써도 최종 프롬프트에는 반드시 들어가게 한다.
+  const out = response.parsed_output;
+  return { ok: true, data: { ...out, finalPrompt: ensureMobileRule(out.finalPrompt) } };
 }

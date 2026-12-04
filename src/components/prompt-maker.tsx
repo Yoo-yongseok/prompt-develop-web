@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { careers, noCareerYet } from "@/content/careers";
-import type { Feature } from "@/lib/llm/protocol";
+import { ensureMobileRule, type Feature } from "@/lib/llm/protocol";
 import {
   clearMaker,
   copyText,
@@ -259,7 +259,7 @@ export function PromptMaker() {
   function mergeByHand() {
     patch({
       result: null,
-      finalPrompt: `${data.prompt.trim()}\n\n[화면과 이용 순서]\n${data.flow.trim()}`,
+      finalPrompt: ensureMobileRule(`${data.prompt.trim()}\n\n[화면과 이용 순서]\n${data.flow.trim()}`),
     });
   }
 
