@@ -4,46 +4,104 @@
  */
 import type { Feature, FinalResult, Suggestion } from "@/lib/llm/protocol";
 
-const KEY = "promptlab:v2";
+const KEY = "promptlab:v3";
+
+/** 단계마다 고르는 방식. self: 내가 작성하기, ai: 도움 받기 */
+export type Mode = "self" | "ai";
+
+export type Screen = { name: string; content: string };
 
 export type MakerData = {
-  // 1단계: 문제 찾기
+  /** 지금 보고 있는 단계 (1~5) */
+  step: number;
+
+  // 1단계: 문제 찾기 (ai는 AI가 아니라 예시에서 고르기)
+  mode1: Mode;
   fieldId: string;
   who: string;
   problem: string;
+
   // 2단계: 기능 정하기
-  /** 학생이 AI에게 보낸 글 */
+  mode2: Mode;
+  /** 내가 작성하기: 직접 적은 기능 세 칸 */
+  selfFeatures: string[];
+  /** AI 도움 받기: AI에게 보낸 글, 제안, 고른 기능, 그것으로 만든 프롬프트 */
   ask: string;
   suggestion: Suggestion | null;
-  /** 학생이 고른 기능 (AI 제안 + 직접 추가) */
   chosen: Feature[];
-  /** 고른 기능으로 만든 프롬프트. 학생이 직접 고칠 수 있다. */
   prompt: string;
-  // 3단계: 화면 순서
+
+  // 3단계: 화면 순서 정하기
+  mode3: Mode;
+  /** 내가 작성하기: 화면 세 개 */
+  screens: Screen[];
+  /** AI 도움 받기: 순서를 적은 글 */
   flow: string;
-  /** 학생이 정한 앱 이름. 비워 두면 AI가 정하도록 최종 프롬프트에 적는다. */
+
+  // 4단계: 디자인 정하기
+  mode4: Mode;
+  mainColor: string;
+  pointColor: string;
+  mood: string;
+  /** AI가 색을 골랐을 때의 이유 */
+  designReason: string;
+
+  // 5단계: 완성하기
+  mode5: Mode;
   appName: string;
   result: FinalResult | null;
-  /** 학생이 검토한 최종 프롬프트 */
   finalPrompt: string;
 };
 
+const emptyScreens = (): Screen[] => [
+  { name: "", content: "" },
+  { name: "", content: "" },
+  { name: "", content: "" },
+];
+
 export const emptyMaker: MakerData = {
+  step: 1,
+  mode1: "self",
   fieldId: "",
   who: "",
   problem: "",
+  mode2: "self",
+  selfFeatures: ["", "", ""],
   ask: "",
   suggestion: null,
   chosen: [],
   prompt: "",
+  mode3: "self",
+  screens: emptyScreens(),
   flow: "",
+  mode4: "self",
+  mainColor: "",
+  pointColor: "",
+  mood: "",
+  designReason: "",
+  mode5: "self",
   appName: "",
   result: null,
   finalPrompt: "",
 };
 
+/** 학생이 아직 아무것도 쓰지 않았는지. 탭 선택만 바꾼 것은 쓴 것으로 치지 않는다. */
 export function isEmpty(d: MakerData) {
-  return !d.fieldId && !d.who && !d.problem && !d.ask && !d.prompt && !d.flow && !d.appName && !d.finalPrompt;
+  return (
+    !d.fieldId &&
+    !d.who &&
+    !d.problem &&
+    !d.ask &&
+    !d.prompt &&
+    !d.flow &&
+    !d.appName &&
+    !d.finalPrompt &&
+    !d.mainColor &&
+    !d.pointColor &&
+    !d.mood &&
+    d.selfFeatures.every((f) => !f) &&
+    d.screens.every((s) => !s.name && !s.content)
+  );
 }
 
 export function loadMaker(): MakerData {
@@ -52,15 +110,35 @@ export function loadMaker(): MakerData {
     if (!raw) return emptyMaker;
     const d = JSON.parse(raw) as Partial<MakerData>;
     const str = (v: unknown) => (typeof v === "string" ? v : "");
+    const mode = (v: unknown): Mode => (v === "ai" ? "ai" : "self");
+    const three = <T,>(v: unknown, make: (x: unknown) => T): T[] => {
+      const a = Array.isArray(v) ? v : [];
+      return [0, 1, 2].map((i) => make(a[i]));
+    };
     return {
+      step: typeof d.step === "number" && d.step >= 1 && d.step <= 5 ? Math.round(d.step) : 1,
+      mode1: mode(d.mode1),
       fieldId: str(d.fieldId),
       who: str(d.who),
       problem: str(d.problem),
+      mode2: mode(d.mode2),
+      selfFeatures: three(d.selfFeatures, str),
       ask: str(d.ask),
       suggestion: d.suggestion && Array.isArray(d.suggestion.features) ? d.suggestion : null,
       chosen: Array.isArray(d.chosen) ? d.chosen : [],
       prompt: str(d.prompt),
+      mode3: mode(d.mode3),
+      screens: three(d.screens, (x) => {
+        const s = (x ?? {}) as Partial<Screen>;
+        return { name: str(s.name), content: str(s.content) };
+      }),
       flow: str(d.flow),
+      mode4: mode(d.mode4),
+      mainColor: str(d.mainColor),
+      pointColor: str(d.pointColor),
+      mood: str(d.mood),
+      designReason: str(d.designReason),
+      mode5: mode(d.mode5),
       appName: str(d.appName),
       result: d.result && typeof d.result.finalPrompt === "string" ? d.result : null,
       finalPrompt: str(d.finalPrompt),
@@ -82,8 +160,7 @@ export function saveMaker(data: MakerData): boolean {
 
 export function clearMaker() {
   try {
-    window.localStorage.removeItem(KEY);
-    window.localStorage.removeItem("promptlab:v1");
+    for (const k of [KEY, "promptlab:v2", "promptlab:v1"]) window.localStorage.removeItem(k);
   } catch {
     /* 저장소를 쓸 수 없으면 지울 것도 없다 */
   }

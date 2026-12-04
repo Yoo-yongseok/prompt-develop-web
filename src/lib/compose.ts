@@ -1,0 +1,85 @@
+/**
+ * 학생이 단계마다 정한 내용을 프롬프트의 조각으로 바꾸는 함수들.
+ * AI를 부르지 않는다. "내가 작성하기"만으로도 최종 프롬프트가 완성되게 하는 부분이다.
+ */
+import { findMain, findPoint } from "@/content/design";
+import type { Feature } from "@/lib/llm/protocol";
+import { assembleFinal, MOBILE_RULE } from "@/lib/llm/protocol";
+import type { MakerData } from "@/lib/storage";
+
+/** 받침이 있으면 "을", 없으면 "를". 한글이 아니면 "을(를)". */
+function eulReul(word: string) {
+  const ch = word.trim().slice(-1);
+  const code = ch.charCodeAt(0);
+  if (Number.isNaN(code) || code < 0xac00 || code > 0xd7a3) return "을(를)";
+  return (code - 0xac00) % 28 === 0 ? "를" : "을";
+}
+
+/** 1단계 내용으로 만드는 앱 소개 문장 */
+export function introFrom(who: string, problem: string) {
+  const w = who.trim();
+  const p = problem.trim();
+  if (!w && !p) return "";
+  const first = w ? `${w}${eulReul(w)} 위한 앱을 만들어줘.` : "앱을 만들어줘.";
+  return p ? `${first} 해결하고 싶은 문제는 이거야: ${p}` : first;
+}
+
+/** AI가 제안한 기능 중 고른 것으로 프롬프트를 만든다 */
+export function composeFromChosen(intro: string, chosen: Feature[]) {
+  const lines = [intro.trim()];
+  if (chosen.length) {
+    lines.push("", "[기능]");
+    for (const f of chosen) lines.push(`- ${f.name}${f.detail ? `: ${f.detail}` : ""}`);
+  }
+  return lines.join("\n").trim();
+}
+
+/** 2단계의 결과: 앱 소개와 기능 */
+export function step2Prompt(d: MakerData) {
+  if (d.mode2 === "ai") return d.prompt.trim();
+  const features = d.selfFeatures.map((f) => f.trim()).filter(Boolean);
+  const intro = introFrom(d.who, d.problem);
+  if (!features.length) return "";
+  return [intro, "", "[기능]", ...features.map((f) => `- ${f}`)].join("\n").trim();
+}
+
+/** 3단계의 결과: 앱을 쓰는 순서 */
+export function flowText(d: MakerData) {
+  if (d.mode3 === "ai") return d.flow.trim();
+  return d.screens
+    .filter((s) => s.name.trim() || s.content.trim())
+    .map((s, i) => `${i + 1}. ${s.name.trim() || `화면 ${i + 1}`}${s.content.trim() ? `: ${s.content.trim()}` : ""}`)
+    .join("\n");
+}
+
+/** 4단계의 결과: 학생이 고른 색과 분위기. 고른 것이 없으면 빈 배열. */
+export function designLines(d: MakerData) {
+  const main = findMain(d.mainColor);
+  const point = findPoint(d.pointColor);
+  const lines: string[] = [];
+  if (main) lines.push(`- 메인 색: ${main.name} (${main.hex}). 화면의 넓은 바탕에 쓴다.`);
+  if (point) lines.push(`- 포인트 색: ${point.name} (${point.hex}). 버튼과 강조할 곳에 쓴다.`);
+  if (d.mood) lines.push(`- 분위기: ${d.mood} 느낌`);
+  return lines;
+}
+
+/** AI 없이 최종 프롬프트를 조립한다. 앱 이름, 모바일 조건, 완성도 요구는 assembleFinal이 붙인다. */
+export function selfFinal(d: MakerData) {
+  const design = designLines(d);
+  const body = [
+    step2Prompt(d),
+    "",
+    "[화면과 이용 순서]",
+    flowText(d),
+    "",
+    "[디자인]",
+    ...(design.length ? design : ["- 색과 분위기는 네가 이 앱에 어울리게 정해 줘."]),
+    "",
+    "[조건]",
+    `- ${MOBILE_RULE}`,
+    "- 모든 버튼이 실제로 작동할 것",
+    "- 한국어로 만들 것",
+    "- 이름이나 연락처 같은 개인정보를 입력받지 않을 것",
+  ].join("\n");
+  return assembleFinal(body, d.appName);
+}

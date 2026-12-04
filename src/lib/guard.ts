@@ -12,7 +12,7 @@ import "server-only";
  * Upstash Redis 같은 공유 저장소로 바꾼다.
  */
 
-type Kind = "suggest" | "flow" | "finalize";
+type Kind = "suggest" | "flow" | "design" | "finalize";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -22,6 +22,7 @@ const DAY = 24 * HOUR;
 const perIpPerHour: Record<Kind, number> = {
   suggest: Number(process.env.LIMIT_SUGGEST_PER_HOUR ?? 200),
   flow: Number(process.env.LIMIT_FLOW_PER_HOUR ?? 200),
+  design: Number(process.env.LIMIT_DESIGN_PER_HOUR ?? 200),
   finalize: Number(process.env.LIMIT_FINALIZE_PER_HOUR ?? 200),
 };
 const globalPerDay = Number(process.env.LIMIT_TOTAL_PER_DAY ?? 2000);
@@ -51,7 +52,7 @@ export function guard(request: Request, kind: Kind): GuardResult {
       given = "";
     }
     if (given !== required) {
-      return { ok: false, status: 401, message: "수업 접속 코드가 맞지 않습니다. 선생님이 알려 준 코드를 확인해 주세요." };
+      return { ok: false, status: 401, message: "수업 접속 코드가 맞지 않아요. 선생님이 알려 준 코드를 확인해 주세요." };
     }
   }
 
@@ -59,7 +60,7 @@ export function guard(request: Request, kind: Kind): GuardResult {
 
   globalHits = globalHits.filter((t) => now - t < DAY);
   if (globalHits.length >= globalPerDay) {
-    return { ok: false, status: 429, message: "오늘 사용할 수 있는 AI 요청 횟수를 모두 썼습니다. 선생님께 알려 주세요." };
+    return { ok: false, status: 429, message: "오늘 사용할 수 있는 AI 요청 횟수를 모두 썼어요. 선생님께 알려 주세요." };
   }
 
   const key = `${kind}:${clientKey(request)}`;
@@ -67,7 +68,7 @@ export function guard(request: Request, kind: Kind): GuardResult {
   if (mine.length >= perIpPerHour[kind]) {
     hits.set(key, mine);
     const wait = Math.ceil((HOUR - (now - mine[0])) / 60000);
-    return { ok: false, status: 429, message: `요청 횟수가 많습니다. 약 ${wait}분 뒤에 다시 시도해 주세요.` };
+    return { ok: false, status: 429, message: `요청 횟수가 많아요. 약 ${wait}분 뒤에 다시 시도해 주세요.` };
   }
 
   mine.push(now);

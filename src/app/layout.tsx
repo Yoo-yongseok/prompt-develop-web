@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     template: "%s | Prompt Lab",
   },
   description:
-    "관심 있는 진로 분야의 문제를 찾고, AI와 함께 기능과 화면 순서를 정해 앱을 만들 프롬프트를 완성합니다.",
+    "관심 있는 진로 분야의 문제를 찾고, AI와 함께 기능과 화면 순서를 정해 앱을 만들 프롬프트를 완성해요.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -29,7 +29,7 @@ export function SiteHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-40 bg-background">
       <div className="wrap flex h-[60px] items-center justify-between gap-2 sm:h-[68px] sm:gap-4">
         <Link href="/" aria-label="Prompt Lab 홈" className="rounded-lg">
           <Logo />

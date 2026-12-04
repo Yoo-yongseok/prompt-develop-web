@@ -87,7 +87,7 @@ export function describeError(error: unknown): {
     return {
       status: 429,
       message:
-        "지금 요청이 많이 몰려 있습니다. 30초쯤 뒤에 다시 시도해 주세요.",
+        "지금 요청이 많이 몰려 있어요. 30초쯤 뒤에 다시 시도해 주세요.",
       retryable: true,
     };
   }
@@ -97,7 +97,7 @@ export function describeError(error: unknown): {
   ) {
     return {
       status: 503,
-      message: "AI 연결 설정에 문제가 있습니다. 선생님께 알려 주세요.",
+      message: "AI 연결 설정에 문제가 있어요. 선생님께 알려 주세요.",
       retryable: false,
     };
   }
@@ -105,14 +105,14 @@ export function describeError(error: unknown): {
     return {
       status: 502,
       message:
-        "AI가 이 요청을 처리하지 못했습니다. 내용을 조금 바꿔 다시 시도해 주세요.",
+        "AI가 이 요청을 처리하지 못했어요. 내용을 조금 바꿔 다시 시도해 주세요.",
       retryable: false,
     };
   }
   if (error instanceof Anthropic.APIConnectionError) {
     return {
       status: 504,
-      message: "AI 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+      message: "AI 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
       retryable: true,
     };
   }
@@ -120,13 +120,13 @@ export function describeError(error: unknown): {
     return {
       status: 502,
       message:
-        "AI 서버에 일시적인 문제가 있습니다. 잠시 뒤 다시 시도해 주세요.",
+        "AI 서버에 일시적인 문제가 있어요. 잠시 뒤 다시 시도해 주세요.",
       retryable: true,
     };
   }
   return {
     status: 500,
-    message: "알 수 없는 문제가 생겼습니다. 다시 시도해 주세요.",
+    message: "알 수 없는 문제가 생겼어요. 다시 시도해 주세요.",
     retryable: false,
   };
 }

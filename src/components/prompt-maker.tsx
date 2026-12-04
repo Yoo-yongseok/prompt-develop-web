@@ -24,7 +24,10 @@ import {
 import { toast } from "sonner";
 import { AiLoading } from "@/components/ai-loading";
 import { careers, noCareerYet } from "@/content/careers";
-import { assembleFinal, type Feature } from "@/lib/llm/protocol";
+import { findMain, findPoint, mainColors, moods, pointColors, textOn, type ColorOption } from "@/content/design";
+import { featureIdeas, screenTemplates } from "@/content/templates";
+import { composeFromChosen, designLines, flowText, introFrom, selfFinal, step2Prompt } from "@/lib/compose";
+import type { Feature } from "@/lib/llm/protocol";
 import {
   clearMaker,
   copyText,
@@ -34,10 +37,12 @@ import {
   loadMaker,
   saveMaker,
   type MakerData,
+  type Mode,
 } from "@/lib/storage";
 import {
   fetchStatus,
   getClassCode,
+  requestDesign,
   requestFinalize,
   requestFlow,
   requestSuggest,
@@ -63,15 +68,7 @@ const icons: Record<string, LucideIcon> = {
   Clapperboard,
 };
 
-/** 앱 소개와 고른 기능을 하나의 프롬프트로 합친다. AI를 다시 부르지 않는다. */
-function compose(intro: string, chosen: Feature[]) {
-  const lines = [intro.trim()];
-  if (chosen.length) {
-    lines.push("", "[기능]");
-    for (const f of chosen) lines.push(`- ${f.name}${f.detail ? `: ${f.detail}` : ""}`);
-  }
-  return lines.join("\n").trim();
-}
+const inputClass = "input h-14 w-full";
 
 function askTemplate(who: string, problem: string) {
   return `이 앱을 쓸 사람: ${who.trim()}\n해결하고 싶은 문제: ${problem.trim()}\n\n이 문제를 해결하려면 어떤 기능이 있으면 좋을지 제안해 줘.`;
@@ -80,30 +77,248 @@ function askTemplate(who: string, problem: string) {
 function buildTxt(d: MakerData) {
   const field = careers.find((c) => c.id === d.fieldId)?.field;
   const day = new Date().toLocaleDateString("ko-KR");
-  const lines = [`Prompt Lab 기록 (${day})`, ""];
-  lines.push("■ 1단계: 내가 찾은 문제");
-  if (field) lines.push(`분야: ${field}`);
-  lines.push(`누가 쓰는 앱: ${d.who.trim() || "(쓰지 않음)"}`, `해결할 문제: ${d.problem.trim() || "(쓰지 않음)"}`, "");
-  lines.push("■ 2단계: 내가 정한 기능");
-  if (d.chosen.length) for (const f of d.chosen) lines.push(`- ${f.name}${f.detail ? `: ${f.detail}` : ""}`);
-  else lines.push("(고르지 않음)");
-  lines.push("", "■ 3단계: 내가 적은 앱 이용 순서", d.flow.trim() || "(쓰지 않음)", "");
-  lines.push(`앱 이름: ${d.appName.trim() || "(AI가 정하도록 맡김)"}`, "");
-  lines.push("■ 최종 프롬프트 (Canva Code에 붙여 넣기)", d.finalPrompt.trim() || d.prompt.trim() || "(아직 없음)", "");
-  return lines.join("\n");
+  const design = designLines(d);
+  return [
+    `Prompt Lab 기록 (${day})`,
+    "",
+    "■ 1단계: 내가 찾은 문제",
+    ...(field ? [`분야: ${field}`] : []),
+    `누가 쓰는 앱: ${d.who.trim() || "(쓰지 않음)"}`,
+    `해결할 문제: ${d.problem.trim() || "(쓰지 않음)"}`,
+    "",
+    "■ 2단계: 내가 정한 기능",
+    step2Prompt(d) || "(정하지 않음)",
+    "",
+    "■ 3단계: 앱을 쓰는 순서",
+    flowText(d) || "(쓰지 않음)",
+    "",
+    "■ 4단계: 디자인",
+    ...(design.length ? design : ["(AI에게 맡김)"]),
+    "",
+    `앱 이름: ${d.appName.trim() || "(AI가 정하도록 맡김)"}`,
+    "",
+    "■ 최종 프롬프트 (Canva Code에 붙여 넣기)",
+    d.finalPrompt.trim() || "(아직 없음)",
+    "",
+  ].join("\n");
 }
+
+/* ───────────── 작은 부품들 ───────────── */
 
 function StepHead({ n, title, sub }: { n: number; title: string; sub: string }) {
   return (
-    <div className="step-head">
-      <span className="step-tag">{n}단계</span>
+    <div>
+      <p className="step-tag">{n}단계</p>
       <h2 id={`step${n}`} className="step-title">
         {title}
       </h2>
-      <p className="mt-2.5 text-lg text-muted-foreground">{sub}</p>
+      <p className="mt-3 text-lg text-muted-foreground">{sub}</p>
     </div>
   );
 }
+
+const stepNames = ["문제 찾기", "기능 정하기", "화면 순서", "디자인", "완성하기"];
+
+/** 화면 위에 붙어 있는 단계 표시. 지금 어디인지 보여 주고, 눌러서 다른 단계로 갈 수 있다. */
+function Stepper({ step, onGo }: { step: number; onGo: (n: number) => void }) {
+  return (
+    <nav aria-label="단계" className="sticky top-[60px] z-30 -mx-5 bg-background px-5 pb-3 pt-4 sm:top-[68px] sm:-mx-8 sm:px-8">
+      <ol className="grid grid-cols-5 gap-1.5 sm:gap-2">
+        {stepNames.map((name, i) => {
+          const n = i + 1;
+          const now = n === step;
+          return (
+            <li key={name}>
+              <button
+                type="button"
+                aria-current={now ? "step" : undefined}
+                onClick={() => onGo(n)}
+                className="group block w-full rounded-lg pb-1 text-left"
+              >
+                <span
+                  className={cn("block h-1.5 rounded-full transition-colors duration-200", n <= step ? "bg-sky" : "bg-border")}
+                  aria-hidden="true"
+                />
+                <span
+                  className={cn(
+                    "mt-2 block truncate text-sm font-bold transition-colors duration-150",
+                    now ? "text-foreground" : "text-[#8b95a1] group-hover:text-foreground",
+                  )}
+                >
+                  <span className="sm:hidden">{n}</span>
+                  <span className="hidden sm:inline">
+                    {n}. {name}
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/** 단계마다 있는 두 개의 버튼: 내가 작성하기 / 도움 받기 */
+function ModeTabs({
+  value,
+  onChange,
+  helpLabel = "AI 도움 받기",
+}: {
+  value: Mode;
+  onChange: (m: Mode) => void;
+  helpLabel?: string;
+}) {
+  const tabs: [Mode, string][] = [
+    ["self", "내가 작성하기"],
+    ["ai", helpLabel],
+  ];
+  return (
+    <div role="tablist" aria-label="작성 방법" className="seg mt-8 max-w-[440px]">
+      {tabs.map(([mode, label]) => (
+        <button key={mode} role="tab" type="button" aria-selected={value === mode} onClick={() => onChange(mode)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** 프롬프트 쓰는 법을 알려 주는 짧은 도움말. 아쉬운 예와 좋은 예를 나란히 보여 준다. */
+function Tip({ rule, weak, good }: { rule: string; weak: string; good: string }) {
+  return (
+    <div className="mt-6 rounded-[20px] bg-card p-5 sm:p-6">
+      <p className="text-lg font-bold">{rule}</p>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl bg-background p-4">
+          <dt className="text-sm font-bold text-muted-foreground">이렇게 쓰면 아쉬워요</dt>
+          <dd className="mt-1.5 text-muted-foreground line-through decoration-muted-foreground/60">{weak}</dd>
+        </div>
+        <div className="rounded-xl bg-accent p-4">
+          <dt className="text-sm font-bold text-sky">이렇게 쓰면 좋아요</dt>
+          <dd className="mt-1.5 font-semibold">{good}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+function SubTitle({ children, htmlFor, className }: { children: React.ReactNode; htmlFor?: string; className?: string }) {
+  const Tag = htmlFor ? "label" : "h3";
+  return (
+    <Tag htmlFor={htmlFor} className={cn("sub-title block", className)}>
+      <span>{children}</span>
+    </Tag>
+  );
+}
+
+function AiOff() {
+  return (
+    <p className="mt-6 rounded-[20px] bg-card px-6 py-5 leading-relaxed">
+      지금은 AI가 연결되어 있지 않아요. <b>내가 작성하기</b>로 진행해 주세요.
+    </p>
+  );
+}
+
+/** 색 하나를 고르는 버튼. 실제 색을 칠해서 보여 준다. */
+function Swatches({
+  label,
+  hint,
+  options,
+  value,
+  onPick,
+}: {
+  label: string;
+  hint: string;
+  options: ColorOption[];
+  value: string;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <div>
+      <p className="text-lg font-bold">{label}</p>
+      <p className="mt-0.5 text-sm text-muted-foreground">{hint}</p>
+      <div role="group" aria-label={label} className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">
+        {options.map((c) => {
+          const on = c.id === value;
+          return (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onPick(on ? "" : c.id)}
+              className={cn(
+                "flex flex-col items-center gap-1.5 rounded-xl border-2 p-2 transition-colors duration-150",
+                on ? "border-sky bg-accent" : "border-transparent hover:bg-card",
+              )}
+            >
+              <span
+                className="grid h-12 w-full place-items-center rounded-lg border border-black/15"
+                style={{ background: c.hex, color: textOn(c.hex) }}
+              >
+                {on && <Check className="size-6" strokeWidth={3} aria-hidden="true" />}
+              </span>
+              <span className="text-sm font-semibold">{c.name}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** 고른 두 색이 앱에서 어떻게 보일지 간단히 보여 준다. 실제 앱 화면이 아니라 색 조합 미리 보기다. */
+function DesignPreview({ main, point, mood }: { main?: ColorOption; point?: ColorOption; mood: string }) {
+  const bg = main?.hex ?? "#FFFFFF";
+  const fg = textOn(bg);
+  const pt = point?.hex ?? "#9AA3B3";
+  const dark = fg === "#FFFFFF";
+  return (
+    <div className="rounded-[24px] bg-card p-5 sm:p-6">
+      <p className="text-sm font-bold text-muted-foreground">색 조합 미리 보기</p>
+      <div
+        className="mx-auto mt-4 w-full max-w-[250px] rounded-[30px] border-[6px] border-[#17181C] p-4"
+        style={{ background: bg, color: fg }}
+        aria-hidden="true"
+      >
+        <p className="text-lg font-extrabold">내 앱</p>
+        <p className="text-sm opacity-75">{mood ? `${mood} 느낌` : "분위기는 아직 고르지 않았어요"}</p>
+        <div
+          className="mt-3 rounded-2xl p-3"
+          style={{
+            background: dark ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.75)",
+            border: `1px solid ${dark ? "rgba(255,255,255,0.18)" : "rgba(14,23,48,0.1)"}`,
+          }}
+        >
+          <p className="text-sm font-bold">오늘의 기록</p>
+          <div
+            className="mt-2 h-2 w-full rounded-full"
+            style={{ background: dark ? "rgba(255,255,255,0.2)" : "rgba(14,23,48,0.1)" }}
+          >
+            <div className="h-2 w-3/5 rounded-full" style={{ background: pt }} />
+          </div>
+        </div>
+        <div className="mt-3 rounded-full py-2.5 text-center text-sm font-bold" style={{ background: pt, color: textOn(pt) }}>
+          버튼
+        </div>
+      </div>
+      <dl className="mt-4 space-y-1.5 text-sm">
+        <div className="flex items-center gap-2">
+          <span className="size-4 rounded border border-black/15" style={{ background: bg }} aria-hidden="true" />
+          <dt className="font-bold">메인 색</dt>
+          <dd className="text-muted-foreground">{main ? `${main.name} ${main.hex}` : "아직 고르지 않음"}</dd>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="size-4 rounded border border-black/15" style={{ background: pt }} aria-hidden="true" />
+          <dt className="font-bold">포인트 색</dt>
+          <dd className="text-muted-foreground">{point ? `${point.name} ${point.hex}` : "아직 고르지 않음"}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+/* ───────────── 본체 ───────────── */
 
 export function PromptMaker() {
   const [data, setData] = useState<MakerData>(emptyMaker);
@@ -112,25 +327,17 @@ export function PromptMaker() {
 
   const [ai, setAi] = useState<{ aiReady: boolean; codeRequired: boolean } | null>(null);
   const [code, setCode] = useState("");
-  const [suggesting, setSuggesting] = useState(false);
-  const [suggestError, setSuggestError] = useState<string | null>(null);
-  const [finalizing, setFinalizing] = useState(false);
-  const [finalError, setFinalError] = useState<string | null>(null);
-
-  const [drafting, setDrafting] = useState(false);
-  const [draftError, setDraftError] = useState<string | null>(null);
-  const [confirmDraft, setConfirmDraft] = useState(false);
+  const [busy, setBusy] = useState<"" | "suggest" | "flow" | "design" | "final">("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [custom, setCustom] = useState("");
-  const [confirmFill, setConfirmFill] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
+  const [confirm, setConfirm] = useState<"" | "fill" | "draft" | "reset">("");
 
   const aborter = useRef<AbortController | null>(null);
   const finalRef = useRef<HTMLTextAreaElement>(null);
 
   // 브라우저에 저장된 내용 불러오기, AI 사용 가능 여부 확인
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setData(loadMaker());
     setCode(getClassCode());
     setReady(true);
@@ -154,51 +361,59 @@ export function PromptMaker() {
 
   const patch = (p: Partial<MakerData>) => setData((d) => ({ ...d, ...p }));
 
+  function go(n: number) {
+    patch({ step: Math.min(5, Math.max(1, n)) });
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
   const aiReady = ai?.aiReady ?? false;
   const needCode = Boolean(ai?.codeRequired) && !code.trim();
   const career = careers.find((c) => c.id === data.fieldId);
   const step1Done = data.who.trim().length >= 2 && data.problem.trim().length >= 5;
-  const canSuggest = data.ask.trim().length >= 10;
-  const canFinalize = data.prompt.trim().length >= 10 && data.flow.trim().length >= 10;
-  const finalText = data.finalPrompt.trim();
+  const prompt2 = step2Prompt(data);
+  const flow3 = flowText(data);
+  const main = findMain(data.mainColor);
+  const point = findPoint(data.pointColor);
+  const canFinish = prompt2.length >= 10 && flow3.length >= 10;
+  const signal = () => aborter.current?.signal;
 
-  function onAuthError(e: unknown) {
-    if (e instanceof StudioApiError && e.status === 401) {
-      setCode("");
-      setClassCode("");
+  /** AI 호출의 공통 처리: 동시에 하나만, 오류는 그 단계 아래에 보여 준다. */
+  async function run(kind: "suggest" | "flow" | "design" | "final", job: () => Promise<void>) {
+    if (busy) return;
+    setBusy(kind);
+    setErrors((e) => ({ ...e, [kind]: "" }));
+    try {
+      setClassCode(code.trim());
+      await job();
+    } catch (e) {
+      if (e instanceof StudioApiError && e.status === 401) {
+        setCode("");
+        setClassCode("");
+      }
+      setErrors((x) => ({ ...x, [kind]: e instanceof Error ? e.message : "다시 시도해 주세요." }));
+    } finally {
+      setBusy("");
     }
   }
 
+  /* 2단계 */
   function fillAsk(force = false) {
-    if (!force && data.ask.trim()) {
-      setConfirmFill(true);
-      return;
-    }
-    setConfirmFill(false);
+    if (!force && data.ask.trim()) return setConfirm("fill");
+    setConfirm("");
     patch({ ask: askTemplate(data.who, data.problem) });
   }
 
-  async function suggest() {
-    if (suggesting || !canSuggest) return;
-    setSuggesting(true);
-    setSuggestError(null);
-    try {
-      setClassCode(code.trim());
-      const s = await requestSuggest(data.ask.trim(), code.trim(), aborter.current?.signal);
-      setData((d) => ({ ...d, suggestion: s, chosen: [], prompt: compose(s.intro, []) }));
-    } catch (e) {
-      onAuthError(e);
-      setSuggestError(e instanceof Error ? e.message : "다시 시도해 주세요.");
-    } finally {
-      setSuggesting(false);
-    }
-  }
+  const suggest = () =>
+    run("suggest", async () => {
+      const s = await requestSuggest(data.ask.trim(), code.trim(), signal());
+      setData((d) => ({ ...d, suggestion: s, chosen: [], prompt: composeFromChosen(s.intro, []) }));
+    });
 
   function toggle(f: Feature) {
     setData((d) => {
       const on = d.chosen.some((c) => c.name === f.name);
       const chosen = on ? d.chosen.filter((c) => c.name !== f.name) : [...d.chosen, f];
-      return { ...d, chosen, prompt: compose(d.suggestion?.intro ?? d.ask, chosen) };
+      return { ...d, chosen, prompt: composeFromChosen(d.suggestion?.intro ?? introFrom(d.who, d.problem), chosen) };
     });
   }
 
@@ -206,89 +421,104 @@ export function PromptMaker() {
     const name = custom.trim();
     if (!name) return;
     setCustom("");
-    if (data.chosen.some((c) => c.name === name)) return;
-    toggle({ name, detail: "", reason: "" });
+    if (!data.chosen.some((c) => c.name === name)) toggle({ name, detail: "", reason: "" });
   }
 
-  /** 순서를 쓰기 어려운 학생을 위해 AI가 초안을 써 준다. 학생이 고쳐 쓰는 것이 전제다. */
-  async function draftFlow(force = false) {
-    if (drafting || data.prompt.trim().length < 10) return;
-    if (!force && data.flow.trim()) {
-      setConfirmDraft(true);
+  function setSelfFeature(i: number, value: string) {
+    setData((d) => ({ ...d, selfFeatures: d.selfFeatures.map((f, k) => (k === i ? value : f)) }));
+  }
+
+  function addIdea(idea: string) {
+    const i = data.selfFeatures.findIndex((f) => !f.trim());
+    if (i === -1) {
+      toast.info("기능 칸 세 개가 모두 찼어요. 바꿀 칸을 비우고 다시 눌러 주세요.");
       return;
     }
-    setConfirmDraft(false);
-    setDrafting(true);
-    setDraftError(null);
-    try {
-      setClassCode(code.trim());
-      const { steps } = await requestFlow(data.prompt.trim(), code.trim(), aborter.current?.signal);
+    setSelfFeature(i, idea);
+  }
+
+  /* 3단계 */
+  function setScreen(i: number, key: "name" | "content", value: string) {
+    setData((d) => ({ ...d, screens: d.screens.map((s, k) => (k === i ? { ...s, [key]: value } : s)) }));
+  }
+
+  function applyTemplate(id: string) {
+    const t = screenTemplates.find((x) => x.id === id);
+    if (t) patch({ screens: t.screens.map(([name, content]) => ({ name, content })) });
+  }
+
+  function draftFlow(force = false) {
+    if (!force && data.flow.trim()) return setConfirm("draft");
+    setConfirm("");
+    return run("flow", async () => {
+      const { steps } = await requestFlow(prompt2, code.trim(), signal());
       patch({ flow: steps.map((s, i) => `${i + 1}. ${s}`).join("\n") });
-    } catch (e) {
-      onAuthError(e);
-      setDraftError(e instanceof Error ? e.message : "다시 시도해 주세요.");
-    } finally {
-      setDrafting(false);
-    }
-  }
-
-  async function finalize() {
-    if (finalizing || !canFinalize) return;
-    setFinalizing(true);
-    setFinalError(null);
-    try {
-      setClassCode(code.trim());
-      const r = await requestFinalize(
-        data.prompt.trim(),
-        data.flow.trim(),
-        data.appName.trim(),
-        code.trim(),
-        aborter.current?.signal,
-      );
-      setData((d) => ({ ...d, result: r, finalPrompt: r.finalPrompt }));
-      window.setTimeout(() => finalRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
-    } catch (e) {
-      onAuthError(e);
-      setFinalError(e instanceof Error ? e.message : "다시 시도해 주세요.");
-    } finally {
-      setFinalizing(false);
-    }
-  }
-
-  /** AI 없이도 끝낼 수 있도록 두 글을 그대로 합친다. */
-  function mergeByHand() {
-    patch({
-      result: null,
-      finalPrompt: assembleFinal(`${data.prompt.trim()}\n\n[화면과 이용 순서]\n${data.flow.trim()}`, data.appName),
     });
   }
 
+  /* 4단계 */
+  const pickDesign = () =>
+    run("design", async () => {
+      const r = await requestDesign(prompt2, code.trim(), signal());
+      patch({ mainColor: r.mainId, pointColor: r.pointId, mood: r.mood, designReason: r.reason });
+    });
+
+  /* 5단계 */
+  function showFinal() {
+    window.setTimeout(() => finalRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  }
+
+  function finishSelf() {
+    patch({ result: null, finalPrompt: selfFinal(data) });
+    showFinal();
+  }
+
+  const finishAi = () =>
+    run("final", async () => {
+      const r = await requestFinalize(
+        { prompt: prompt2, flow: flow3, appName: data.appName.trim(), design: designLines(data).join("\n") },
+        code.trim(),
+        signal(),
+      );
+      setData((d) => ({ ...d, result: r, finalPrompt: r.finalPrompt }));
+      showFinal();
+    });
+
   async function copyFinal() {
     const ok = await copyText(data.finalPrompt);
-    if (ok) toast.success("최종 프롬프트를 복사했습니다");
-    else toast.error("복사하지 못했습니다. 글을 직접 선택해 Ctrl+C로 복사해 주세요.");
+    if (ok) toast.success("최종 프롬프트를 복사했어요");
+    else toast.error("복사하지 못했어요. 글을 직접 선택해 Ctrl+C로 복사해 주세요.");
   }
 
   function download() {
     downloadText("prompt-lab-내-프롬프트.txt", buildTxt(data));
-    toast.success("TXT 파일을 내려받았습니다");
+    toast.success("TXT 파일을 내려받았어요");
   }
 
   function reset() {
     clearMaker();
     setData(emptyMaker);
-    setConfirmReset(false);
+    setConfirm("");
     setSaveState("idle");
-    toast.success("이 브라우저에 저장된 내용을 지웠습니다");
+    setErrors({});
+    toast.success("이 브라우저에 저장된 내용을 지웠어요");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   const customChosen = data.chosen.filter((c) => !data.suggestion?.features.some((f) => f.name === c.name));
+  const errorBox = (kind: string) =>
+    errors[kind] ? (
+      <p role="alert" className="mt-4 rounded-xl border border-destructive/60 px-5 py-4 leading-relaxed">
+        {errors[kind]}
+      </p>
+    ) : null;
 
   return (
-    <div className="space-y-20 lg:space-y-28">
+    <div>
+      <Stepper step={data.step} onGo={go} />
+      <div className="pt-8 lg:pt-12">
       {aiReady && ai?.codeRequired && (
-        <div className="flex flex-wrap items-center gap-3 rounded-[20px] bg-card p-5">
+        <div className="mb-10 flex flex-wrap items-center gap-3 rounded-[20px] bg-card p-5">
           <label htmlFor="class-code" className="font-semibold">
             수업 접속 코드
           </label>
@@ -298,85 +528,103 @@ export function PromptMaker() {
             onChange={(e) => setCode(e.target.value)}
             autoComplete="off"
             placeholder="선생님이 알려 준 코드"
-            className="h-12 w-64 rounded-xl border border-input bg-background px-4 focus:border-ring focus:outline-none"
+            className="input h-12 w-64 bg-background"
           />
+          <span className="text-sm text-muted-foreground">AI 도움 받기를 쓸 때 필요해요.</span>
         </div>
       )}
 
-      {/* 1단계: 문제 찾기 */}
-      <section aria-labelledby="step1">
-        <StepHead n={1} title="문제 찾기" sub="관심 있는 분야를 고르고, 앱으로 해결할 문제를 정합니다." />
+      {/* ───── 1단계: 문제 찾기 ───── */}
+      <section aria-labelledby="step1" hidden={data.step !== 1}>
+        <StepHead n={1} title="문제 찾기" sub="누가, 무엇 때문에 불편한지 정해요." />
+        <ModeTabs value={data.mode1} onChange={(m) => patch({ mode1: m })} helpLabel="예시에서 고르기" />
 
-        <div role="group" aria-label="진로 분야" className="mt-8 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {careers.map((c) => {
-            const Icon = icons[c.icon];
-            const on = c.id === data.fieldId;
-            return (
-              <button
-                key={c.id}
-                type="button"
-                aria-pressed={on}
-                onClick={() => patch({ fieldId: on ? "" : c.id })}
-                className={cn(
-                  "flex items-center gap-2.5 rounded-xl border px-4 py-3.5 text-left font-semibold transition-colors duration-150",
-                  on ? "border-transparent bg-primary" : "border-input hover:bg-card",
-                )}
-              >
-                <Icon className="size-5 shrink-0" aria-hidden="true" />
-                {c.field}
-              </button>
-            );
-          })}
-        </div>
-
-        {career ? (
-          // 예시는 민트색 바탕의 구역에 흰 카드로 올려, 아래 입력칸과 한눈에 구분되게 한다.
-          <div className="mt-6 rounded-[24px] bg-accent p-5 sm:p-7 lg:p-8">
-            <h3 className="text-2xl font-extrabold tracking-[-0.015em] lg:text-[1.75rem]">{career.field}에서 이런 문제는 어때요?</h3>
-            <p className="mt-1.5">하나를 누르면 아래 칸에 들어갑니다. 다시 누르면 취소됩니다. 관련 직업: {career.jobs.join(", ")}</p>
-            <div className="mt-5 grid gap-3 lg:grid-cols-3 lg:gap-4">
-              {career.situations.map((s) => {
-                const on = data.who === s.who && data.problem === s.problem;
+        {data.mode1 === "self" ? (
+          <Tip
+            rule="누가, 어떤 상황에서, 무엇 때문에 불편한지를 한 문장에 담아요."
+            weak="공부 앱"
+            good="시험 전에 외운 내용을 확인하고 싶은데 혼자서는 문제를 내기 어렵다."
+          />
+        ) : (
+          <>
+            <div
+              role="group"
+              aria-label="진로 분야"
+              className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 "
+            >
+              {careers.map((c) => {
+                const Icon = icons[c.icon];
+                const on = c.id === data.fieldId;
                 return (
                   <button
-                    key={s.problem}
+                    key={c.id}
                     type="button"
                     aria-pressed={on}
-                    // 고른 예시를 한 번 더 누르면 선택이 풀리고 아래 칸도 비워진다.
-                    onClick={() => patch(on ? { who: "", problem: "" } : { who: s.who, problem: s.problem })}
+                    onClick={() => patch({ fieldId: on ? "" : c.id })}
                     className={cn(
-                      "flex h-full flex-col rounded-[20px] border-2 bg-background p-5 text-left transition-colors duration-150 lg:p-6",
-                      on ? "border-foreground" : "border-transparent hover:border-input",
+                      "press flex items-center gap-2.5 rounded-2xl px-4 py-4 text-left font-semibold transition-colors duration-150",
+                      on ? "bg-primary" : "bg-card hover:bg-border",
                     )}
                   >
-                    <span className="flex items-center justify-between gap-3">
-                      <span className="rounded-lg bg-primary px-2.5 py-1 text-sm font-bold">{s.who}</span>
-                      <span
-                        className={cn(
-                          "grid size-7 shrink-0 place-items-center rounded-full border-2",
-                          on ? "border-foreground bg-foreground text-background" : "border-input",
-                        )}
-                        aria-hidden="true"
-                      >
-                        {on && <Check className="size-4" strokeWidth={3.5} />}
-                      </span>
-                    </span>
-                    <span className="mt-4 block text-lg font-semibold leading-[1.55]">{s.problem}</span>
+                    <Icon className="size-5 shrink-0" aria-hidden="true" />
+                    {c.field}
                   </button>
                 );
               })}
             </div>
-          </div>
-        ) : (
-          <p className="mt-6 text-muted-foreground">
-            되고 싶은 직업이 아직 없다면 이것부터 떠올려 보세요: {noCareerYet.join(", ")}.
-          </p>
+
+            {career ? (
+              // 예시는 민트색 바탕의 구역에 흰 카드로 올려, 아래 입력칸과 한눈에 구분되게 한다.
+              <div className="mt-6 rounded-[24px] bg-accent p-5 sm:p-7 lg:p-8">
+                <h3 className="text-2xl font-extrabold tracking-[-0.015em] lg:text-[1.75rem]">
+                  {career.field}에서 이런 문제는 어때요?
+                </h3>
+                <p className="mt-1.5">
+                  하나를 누르면 아래 칸에 들어가요. 다시 누르면 취소돼요. 관련 직업: {career.jobs.join(", ")}
+                </p>
+                <div className="mt-5 grid gap-3 lg:grid-cols-3 lg:gap-4">
+                  {career.situations.map((s) => {
+                    const on = data.who === s.who && data.problem === s.problem;
+                    return (
+                      <button
+                        key={s.problem}
+                        type="button"
+                        aria-pressed={on}
+                        // 고른 예시를 한 번 더 누르면 선택이 풀리고 아래 칸도 비워진다.
+                        onClick={() => patch(on ? { who: "", problem: "" } : { who: s.who, problem: s.problem })}
+                        className={cn(
+                          "flex h-full flex-col rounded-[20px] border-2 bg-background p-5 text-left transition-colors duration-150 lg:p-6",
+                          on ? "border-sky" : "border-transparent hover:border-input",
+                        )}
+                      >
+                        <span className="flex items-center justify-between gap-3">
+                          <span className="rounded-lg bg-primary px-2.5 py-1 text-sm font-bold">{s.who}</span>
+                          <span
+                            className={cn(
+                              "grid size-7 shrink-0 place-items-center rounded-full border-2",
+                              on ? "border-sky bg-sky text-white" : "border-input",
+                            )}
+                            aria-hidden="true"
+                          >
+                            {on && <Check className="size-4" strokeWidth={3.5} />}
+                          </span>
+                        </span>
+                        <span className="mt-4 block text-lg font-semibold leading-[1.55]">{s.problem}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <p className="mt-6 text-muted-foreground">
+                분야를 고르면 예시가 나와요. 되고 싶은 직업이 아직 없다면 이것부터 떠올려 보세요:{" "}
+                {noCareerYet.join(", ")}.
+              </p>
+            )}
+          </>
         )}
 
-        <h3 className="sub-title mt-12 lg:mt-14">
-          <span>내 앱은 이렇게 정합니다</span>
-        </h3>
-        <p className="mt-1.5 text-muted-foreground">예시를 골랐다면 내 경험에 맞게 고쳐 쓰세요. 처음부터 직접 써도 됩니다.</p>
+        <SubTitle className="mt-12">내 앱은 이렇게 정해요</SubTitle>
         <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div>
             <label htmlFor="who" className="font-bold">
@@ -388,7 +636,7 @@ export function PromptMaker() {
               onChange={(e) => patch({ who: e.target.value })}
               maxLength={80}
               placeholder="예: 운동을 막 시작한 학생"
-              className="mt-2 h-14 w-full rounded-xl border border-input bg-background px-4 focus:border-ring focus:outline-none"
+              className={cn(inputClass, "mt-2")}
             />
           </div>
           <div>
@@ -402,7 +650,7 @@ export function PromptMaker() {
               rows={2}
               maxLength={300}
               placeholder="예: 운동을 시작해도 얼마나 했는지 눈에 보이지 않아 금방 그만두게 된다."
-              className="field mt-2 rounded-xl px-4 py-3.5"
+              className="field mt-2"
             />
           </div>
         </div>
@@ -410,245 +658,440 @@ export function PromptMaker() {
           <span>이름, 연락처 같은 개인정보는 쓰지 마세요.</span>
           <span aria-live="polite">
             {saveState === "saved" && "자동 저장됨"}
-            {saveState === "failed" && "자동 저장 불가. 끝나면 TXT로 내려받으세요."}
+            {saveState === "failed" && "자동 저장이 안 돼요. 끝나면 TXT로 내려받으세요."}
           </span>
         </p>
       </section>
 
-      {/* 2단계: 기능 정하기 */}
-      <section aria-labelledby="step2">
-        <StepHead n={2} title="기능 정하기" sub="AI에게 문제를 설명하고, 제안받은 기능 중에서 쓸 것을 고릅니다." />
+      {/* ───── 2단계: 기능 정하기 ───── */}
+      <section aria-labelledby="step2" hidden={data.step !== 2}>
+        <StepHead n={2} title="기능 정하기" sub="문제를 해결하려면 앱이 무엇을 할 수 있어야 하는지 정해요." />
+        <ModeTabs value={data.mode2} onChange={(m) => patch({ mode2: m })} />
 
-        <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
-          <label htmlFor="ask" className="font-bold">
-            AI에게 보낼 글
-          </label>
-          <button type="button" onClick={() => fillAsk()} disabled={!step1Done} className="btn-quiet btn-sm">
-            1단계 내용 가져오기
-          </button>
-        </div>
-        {confirmFill && (
-          <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-accent px-4 py-3 text-sm">
-            <span>지금 쓴 글이 1단계 내용으로 바뀝니다.</span>
-            <button type="button" className="font-bold underline" onClick={() => fillAsk(true)}>
-              바꾸기
-            </button>
-            <button type="button" className="underline" onClick={() => setConfirmFill(false)}>
-              취소
-            </button>
-          </div>
-        )}
-        <textarea
-          id="ask"
-          value={data.ask}
-          onChange={(e) => patch({ ask: e.target.value })}
-          rows={6}
-          maxLength={1500}
-          placeholder="누가 쓰는 앱인지, 어떤 문제를 해결하고 싶은지 써 주세요."
-          className="field mt-3"
-        />
-        <p className="mt-2 text-sm text-muted-foreground">
-          지금은 어떻게 하고 있는지, 왜 불편한지를 한두 문장 더 쓰면 더 잘 맞는 기능을 제안받습니다.
-        </p>
-
-        {ai && !aiReady ? (
-          <p className="mt-5 rounded-xl bg-card px-5 py-4 text-sm leading-relaxed">
-            AI가 연결되어 있지 않습니다. 아래 칸에 넣고 싶은 기능을 직접 써 주세요.
-          </p>
-        ) : (
-          <div className="mt-5 flex flex-wrap items-center gap-4">
-            <button type="button" onClick={suggest} disabled={!canSuggest || suggesting || needCode} className="btn-primary">
-              {suggesting ? "AI가 읽는 중…" : data.suggestion ? "다시 제안받기" : "기능 제안받기"}
-            </button>
-          </div>
-        )}
-
-        {suggestError && (
-          <p role="alert" className="mt-4 rounded-xl border border-destructive/60 px-5 py-4 leading-relaxed">
-            {suggestError}
-          </p>
-        )}
-
-        {suggesting && (
-          <div className="mt-6">
-            <AiLoading
-              expectedSeconds={15}
-              messages={[
-                "AI가 내 글을 읽고 있어요",
-                "문제를 해결할 기능을 떠올리는 중이에요",
-                "기능을 다섯 가지로 정리하고 있어요",
-                "거의 다 됐어요",
-              ]}
-              note="보통 10~20초 걸려요. 여럿이 함께 누르면 조금 더 걸립니다."
+        {data.mode2 === "self" ? (
+          <>
+            <Tip
+              rule="기능은 ‘무엇을 하면 무엇이 보이는지’까지 써요."
+              weak="기록"
+              good="금액을 입력하고 기록하기를 누르면 아래 목록에 추가된다."
             />
-          </div>
-        )}
-
-        {!suggesting && data.suggestion && (
-          <div className="mt-8">
-            <p className="rounded-[20px] bg-accent px-6 py-5 text-lg leading-[1.6]">{data.suggestion.praise}</p>
-
-            <h3 className="sub-title mt-10">
-              <span>쓸 기능을 골라 보세요</span>
-            </h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              전부 고르지 않아도 됩니다. 두세 개에 집중하면 만들기 쉽습니다. 지금 {data.chosen.length}개 골랐습니다.
-            </p>
-            <ul className="mt-4 space-y-3">
-              {data.suggestion.features.map((f) => {
-                const on = data.chosen.some((c) => c.name === f.name);
-                return (
-                  <li key={f.name}>
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={on}
-                      onClick={() => toggle(f)}
-                      className={cn(
-                        "flex w-full items-start gap-4 rounded-[20px] border p-5 text-left transition-colors duration-150",
-                        on ? "border-foreground bg-accent" : "border-input hover:bg-card",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg border-2",
-                          on ? "border-foreground bg-primary" : "border-input bg-background",
-                        )}
-                        aria-hidden="true"
-                      >
-                        {on && <Check className="size-5" strokeWidth={3} />}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-lg font-bold">{f.name}</span>
-                        <span className="mt-1 block leading-[1.6]">{f.detail}</span>
-                        <span className="mt-1.5 block text-sm leading-[1.6] text-muted-foreground">{f.reason}</span>
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-              {customChosen.map((f) => (
-                <li key={f.name} className="flex items-center justify-between gap-4 rounded-[20px] border border-foreground bg-accent p-5">
-                  <span className="text-lg font-bold">{f.name}</span>
-                  <button type="button" onClick={() => toggle(f)} className="shrink-0 text-sm font-semibold underline">
-                    빼기
-                  </button>
-                </li>
+            <SubTitle className="mt-10">꼭 필요한 기능을 적어 보세요</SubTitle>
+            <p className="mt-1.5 text-muted-foreground">한 개만 적어도 돼요. 두세 개면 충분해요.</p>
+            <div className="mt-4 space-y-3">
+              {data.selfFeatures.map((f, i) => (
+                <div key={i} className="flex items-center gap-3">
+                  <span
+                    className="grid size-10 shrink-0 place-items-center rounded-full bg-primary font-bold"
+                    aria-hidden="true"
+                  >
+                    {i + 1}
+                  </span>
+                  <label htmlFor={`sf${i}`} className="sr-only">
+                    기능 {i + 1}
+                  </label>
+                  <input
+                    id={`sf${i}`}
+                    value={f}
+                    onChange={(e) => setSelfFeature(i, e.target.value)}
+                    maxLength={120}
+                    placeholder={
+                      i === 0 ? "예: 금액을 입력하고 기록하기를 누르면 목록에 추가된다" : "(선택) 기능을 하나 더 적어도 돼요"
+                    }
+                    className={inputClass}
+                  />
+                </div>
               ))}
-            </ul>
-
-            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-              <label htmlFor="custom" className="sr-only">
-                내가 생각한 기능
+            </div>
+            <p className="mt-5 font-bold">무엇을 쓸지 모르겠다면 눌러 보세요</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {featureIdeas.map((idea) => (
+                <button
+                  key={idea}
+                  type="button"
+                  onClick={() => addIdea(idea)}
+                  className="chip"
+                >
+                  {idea}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">빈 칸에 들어가요. 들어간 뒤 내 앱에 맞게 고쳐 쓰세요.</p>
+          </>
+        ) : !aiReady && ai ? (
+          <AiOff />
+        ) : (
+          <>
+            <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
+              <label htmlFor="ask" className="font-bold">
+                AI에게 보낼 글
               </label>
-              <input
-                id="custom"
-                value={custom}
-                onChange={(e) => setCustom(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addCustom()}
-                maxLength={80}
-                placeholder="내가 생각한 기능이 있다면 여기에"
-                className="h-12 flex-1 rounded-xl border border-input bg-background px-4 focus:border-ring focus:outline-none"
-              />
-              <button type="button" onClick={addCustom} disabled={!custom.trim()} className="btn-quiet btn-sm">
-                기능 추가
+              <button type="button" onClick={() => fillAsk()} disabled={!step1Done} className="btn-quiet btn-sm">
+                1단계 내용 가져오기
               </button>
             </div>
-          </div>
-        )}
-
-        {!suggesting && (data.suggestion || (ai && !aiReady)) && (
-          <div className="mt-8">
-            <label htmlFor="prompt" className="sub-title block">
-              <span>내가 정한 프롬프트</span>
-            </label>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {data.suggestion
-                ? "기능을 고르면 여기에 반영됩니다. 직접 고쳐도 되지만, 기능을 다시 고르면 새로 쓰입니다."
-                : "누구를 위한 어떤 앱인지와 넣을 기능을 써 주세요."}
-            </p>
+            {confirm === "fill" && (
+              <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-accent px-4 py-3 text-sm">
+                <span>지금 쓴 글이 1단계 내용으로 바뀌어요.</span>
+                <button type="button" className="font-bold underline" onClick={() => fillAsk(true)}>
+                  바꾸기
+                </button>
+                <button type="button" className="underline" onClick={() => setConfirm("")}>
+                  취소
+                </button>
+              </div>
+            )}
             <textarea
-              id="prompt"
-              value={data.prompt}
-              onChange={(e) => patch({ prompt: e.target.value })}
-              rows={8}
-              maxLength={4000}
+              id="ask"
+              value={data.ask}
+              onChange={(e) => patch({ ask: e.target.value })}
+              rows={6}
+              maxLength={1500}
+              placeholder="누가 쓰는 앱인지, 어떤 문제를 해결하고 싶은지 써 주세요."
               className="field mt-3"
             />
+            <p className="mt-2 text-sm text-muted-foreground">
+              지금은 어떻게 하고 있는지, 왜 불편한지를 한두 문장 더 쓰면 더 잘 맞는 기능을 제안받아요.
+            </p>
+            <button
+              type="button"
+              onClick={suggest}
+              disabled={data.ask.trim().length < 10 || Boolean(busy) || needCode}
+              className="btn-primary mt-5"
+            >
+              {busy === "suggest" ? "AI가 읽는 중…" : data.suggestion ? "다시 제안받기" : "기능 제안받기"}
+            </button>
+            {errorBox("suggest")}
+
+            {busy === "suggest" && (
+              <div className="mt-6">
+                <AiLoading
+                  expectedSeconds={15}
+                  messages={[
+                    "AI가 내 글을 읽고 있어요",
+                    "문제를 해결할 기능을 떠올리는 중이에요",
+                    "기능을 다섯 가지로 정리하고 있어요",
+                    "거의 다 됐어요",
+                  ]}
+                  note="보통 10~20초 걸려요. 여럿이 함께 누르면 조금 더 걸려요."
+                />
+              </div>
+            )}
+
+            {busy !== "suggest" && data.suggestion && (
+              <>
+                <p className="mt-8 rounded-[20px] bg-accent px-6 py-5 text-lg leading-[1.6]">{data.suggestion.praise}</p>
+                <SubTitle className="mt-10">쓸 기능을 골라 보세요</SubTitle>
+                <p className="mt-1.5 text-muted-foreground">
+                  전부 고르지 않아도 돼요. 두세 개에 집중하면 만들기 쉬워요. 지금 {data.chosen.length}개 골랐어요.
+                </p>
+                <ul className="mt-4 space-y-3">
+                  {data.suggestion.features.map((f) => {
+                    const on = data.chosen.some((c) => c.name === f.name);
+                    return (
+                      <li key={f.name}>
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={on}
+                          onClick={() => toggle(f)}
+                          className={cn(
+                            "flex w-full items-start gap-4 rounded-[20px] border-2 p-5 text-left transition-colors duration-150",
+                            on ? "border-sky bg-accent" : "border-transparent bg-card hover:bg-border",
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg border-2",
+                              on ? "border-sky bg-sky text-white" : "border-input bg-background",
+                            )}
+                            aria-hidden="true"
+                          >
+                            {on && <Check className="size-5" strokeWidth={3} />}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-lg font-bold">{f.name}</span>
+                            <span className="mt-1 block leading-[1.6]">{f.detail}</span>
+                            <span className="mt-1.5 block text-sm leading-[1.6] text-muted-foreground">{f.reason}</span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                  {customChosen.map((f) => (
+                    <li
+                      key={f.name}
+                      className="flex items-center justify-between gap-4 rounded-[20px] border-2 border-sky bg-accent p-5"
+                    >
+                      <span className="text-lg font-bold">{f.name}</span>
+                      <button type="button" onClick={() => toggle(f)} className="shrink-0 text-sm font-semibold underline">
+                        빼기
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                  <label htmlFor="custom" className="sr-only">
+                    내가 생각한 기능
+                  </label>
+                  <input
+                    id="custom"
+                    value={custom}
+                    onChange={(e) => setCustom(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && addCustom()}
+                    maxLength={80}
+                    placeholder="내가 생각한 기능이 있다면 여기에"
+                    className="h-12 flex-1 input"
+                  />
+                  <button type="button" onClick={addCustom} disabled={!custom.trim()} className="btn-quiet btn-sm">
+                    기능 추가
+                  </button>
+                </div>
+              </>
+            )}
+          </>
+        )}
+
+        {prompt2 && busy !== "suggest" && (
+          <div className="mt-10">
+            <SubTitle htmlFor={data.mode2 === "ai" ? "prompt" : undefined}>여기까지의 프롬프트</SubTitle>
+            <p className="mt-1.5 text-muted-foreground">
+              {data.mode2 === "ai"
+                ? "기능을 고르면 반영돼요. 직접 고쳐도 되지만, 기능을 다시 고르면 새로 쓰여요."
+                : "1단계의 문제와 방금 적은 기능이 이렇게 이어져요."}
+            </p>
+            {data.mode2 === "ai" ? (
+              <textarea
+                id="prompt"
+                value={data.prompt}
+                onChange={(e) => patch({ prompt: e.target.value })}
+                rows={7}
+                maxLength={4000}
+                className="field mt-3"
+              />
+            ) : (
+              <pre className="mt-3 whitespace-pre-wrap rounded-[20px] bg-card p-5 font-sans leading-[1.7]">{prompt2}</pre>
+            )}
           </div>
         )}
       </section>
 
-      {/* 3단계: 화면 순서 정하기 */}
-      <section aria-labelledby="step3">
-        <StepHead n={3} title="화면 순서 정하기" sub="사용자가 앱을 열어서 무엇을 차례로 하는지 적으면, 최종 프롬프트로 정리해 줍니다." />
+      {/* ───── 3단계: 화면 순서 정하기 ───── */}
+      <section aria-labelledby="step3" hidden={data.step !== 3}>
+        <StepHead n={3} title="화면 순서 정하기" sub="사용자가 앱을 열어서 무엇을 차례로 하는지 정해요." />
+        <ModeTabs value={data.mode3} onChange={(m) => patch({ mode3: m })} />
 
-        {data.prompt.trim() ? (
-          <details className="mt-8 rounded-[20px] bg-card px-6 py-4">
-            <summary className="cursor-pointer font-semibold">
-              2단계에서 정한 내용은 자동으로 함께 들어갑니다. 다시 쓰지 않아도 됩니다.
-            </summary>
-            <pre className="mt-3 whitespace-pre-wrap font-sans text-sm leading-[1.65] text-muted-foreground">{data.prompt.trim()}</pre>
-          </details>
+        {data.mode3 === "self" ? (
+          <>
+            <Tip
+              rule="앱을 처음 열었을 때부터 차례대로, 화면마다 보이는 것과 누르는 것을 써요."
+              weak="기록 화면"
+              good="기록하기를 누르면 금액을 넣는 화면이 나오고, 저장하면 처음 화면으로 돌아온다."
+            />
+            <p className="mt-8 font-bold">내 앱과 비슷한 틀을 골라 시작해도 돼요</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {screenTemplates.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => applyTemplate(t.id)}
+                  className="chip"
+                >
+                  {t.name}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">화면 세 칸이 채워져요. 내 앱에 맞게 고쳐 쓰세요.</p>
+            <div className="mt-5 grid gap-4 lg:grid-cols-3">
+              {data.screens.map((s, i) => (
+                <div key={i} className="rounded-[20px] bg-card p-5">
+                  <label htmlFor={`sn${i}`} className="flex items-center gap-2.5 font-bold">
+                    <span className="grid size-8 place-items-center rounded-full bg-primary text-sm" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    화면 {i + 1}
+                  </label>
+                  <input
+                    id={`sn${i}`}
+                    value={s.name}
+                    onChange={(e) => setScreen(i, "name", e.target.value)}
+                    maxLength={30}
+                    placeholder={["예: 첫 화면", "예: 기록하기", "예: 결과"][i]}
+                    className="input mt-3 h-12 w-full bg-background"
+                  />
+                  <label htmlFor={`sc${i}`} className="sr-only">
+                    화면 {i + 1}에 보이는 것
+                  </label>
+                  <textarea
+                    id={`sc${i}`}
+                    value={s.content}
+                    onChange={(e) => setScreen(i, "content", e.target.value)}
+                    rows={3}
+                    maxLength={200}
+                    placeholder="이 화면에 보이는 것, 누르는 것"
+                    className="field mt-2 bg-background"
+                  />
+                </div>
+              ))}
+            </div>
+          </>
+        ) : !aiReady && ai ? (
+          <AiOff />
         ) : (
-          <p className="mt-8 rounded-[20px] bg-card px-6 py-4 font-semibold">
-            먼저 2단계를 마쳐 주세요. 2단계에서 정한 내용이 여기에 자동으로 이어집니다.
-          </p>
-        )}
-
-        <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
-          <label htmlFor="flow" className="font-bold">
-            앱을 쓰는 순서
-          </label>
-          {aiReady && (
+          <>
+            <p className="mt-6 leading-relaxed">
+              2단계에서 정한 기능을 보고 AI가 순서를 먼저 써 줘요. 받은 뒤 내 생각대로 고쳐 쓰세요.
+            </p>
             <button
               type="button"
               onClick={() => draftFlow()}
-              disabled={drafting || finalizing || needCode || data.prompt.trim().length < 10}
-              className="btn-quiet btn-sm"
+              disabled={Boolean(busy) || needCode || prompt2.length < 10}
+              className="btn-primary mt-4"
             >
-              {drafting ? "AI가 쓰는 중…" : "AI가 제안한 순서 받기"}
+              {busy === "flow" ? "AI가 쓰는 중…" : data.flow.trim() ? "다시 제안받기" : "AI가 제안한 순서 받기"}
             </button>
-          )}
-        </div>
-        {confirmDraft && (
-          <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-accent px-4 py-3 text-sm">
-            <span>지금 쓴 순서가 AI의 제안으로 바뀝니다.</span>
-            <button type="button" className="font-bold underline" onClick={() => draftFlow(true)}>
-              바꾸기
-            </button>
-            <button type="button" className="underline" onClick={() => setConfirmDraft(false)}>
-              취소
-            </button>
-          </div>
-        )}
-        {drafting && (
-          <div className="mt-3">
-            <AiLoading
-              compact
-              expectedSeconds={7}
-              messages={["정한 기능을 살펴보는 중이에요", "앱을 쓰는 순서를 적고 있어요"]}
+            {prompt2.length < 10 && <p className="mt-2 text-sm text-muted-foreground">2단계를 먼저 마쳐 주세요.</p>}
+            {confirm === "draft" && (
+              <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-accent px-4 py-3 text-sm">
+                <span>지금 쓴 순서가 AI의 제안으로 바뀌어요.</span>
+                <button type="button" className="font-bold underline" onClick={() => draftFlow(true)}>
+                  바꾸기
+                </button>
+                <button type="button" className="underline" onClick={() => setConfirm("")}>
+                  취소
+                </button>
+              </div>
+            )}
+            {busy === "flow" && (
+              <div className="mt-4">
+                <AiLoading
+                  compact
+                  expectedSeconds={7}
+                  messages={["정한 기능을 살펴보는 중이에요", "앱을 쓰는 순서를 적고 있어요"]}
+                />
+              </div>
+            )}
+            {errorBox("flow")}
+            <label htmlFor="flow" className="mt-6 block font-bold">
+              앱을 쓰는 순서
+            </label>
+            <textarea
+              id="flow"
+              disabled={busy === "flow"}
+              value={data.flow}
+              onChange={(e) => patch({ flow: e.target.value })}
+              rows={7}
+              maxLength={1500}
+              placeholder={
+                "1. 앱을 열면 오늘 기록이 보인다\n2. 기록하기를 누르면 금액을 넣는 화면이 나온다\n3. 저장하면 처음 화면으로 돌아오고 목록에 추가된다"
+              }
+              className="field mt-2"
             />
+          </>
+        )}
+      </section>
+
+      {/* ───── 4단계: 디자인 정하기 ───── */}
+      <section aria-labelledby="step4" hidden={data.step !== 4}>
+        <StepHead n={4} title="디자인 정하기" sub="내 앱의 색 두 가지와 분위기를 정해요." />
+        <ModeTabs value={data.mode4} onChange={(m) => patch({ mode4: m })} />
+
+        <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-10">
+          <div>
+            {data.mode4 === "self" ? (
+              <>
+                <p className="rounded-[20px] bg-card px-6 py-5 text-lg font-bold">
+                  색은 두 가지면 충분해요. 넓은 바탕에 쓸 메인 색 하나, 버튼과 강조에 쓸 포인트 색 하나.
+                </p>
+                <div className="mt-7 space-y-8">
+                  <Swatches
+                    label="메인 색"
+                    hint="화면의 넓은 바탕에 쓰는 색"
+                    options={mainColors}
+                    value={data.mainColor}
+                    onPick={(id) => patch({ mainColor: id, designReason: "" })}
+                  />
+                  <Swatches
+                    label="포인트 색"
+                    hint="버튼과 강조할 곳에 쓰는 색"
+                    options={pointColors}
+                    value={data.pointColor}
+                    onPick={(id) => patch({ pointColor: id, designReason: "" })}
+                  />
+                </div>
+              </>
+            ) : !aiReady && ai ? (
+              <AiOff />
+            ) : (
+              <>
+                <p className="leading-relaxed">2단계에서 정한 앱에 어울리는 색 두 가지와 분위기를 AI가 골라 줘요.</p>
+                <button
+                  type="button"
+                  onClick={pickDesign}
+                  disabled={Boolean(busy) || needCode || prompt2.length < 10}
+                  className="btn-primary mt-4"
+                >
+                  {busy === "design" ? "AI가 고르는 중…" : data.designReason ? "다시 골라 달라고 하기" : "AI가 색 골라 주기"}
+                </button>
+                {prompt2.length < 10 && <p className="mt-2 text-sm text-muted-foreground">2단계를 먼저 마쳐 주세요.</p>}
+                {busy === "design" && (
+                  <div className="mt-4">
+                    <AiLoading
+                      compact
+                      expectedSeconds={6}
+                      messages={["내 앱에 어울리는 색을 찾고 있어요", "두 색이 잘 어울리는지 보는 중이에요"]}
+                    />
+                  </div>
+                )}
+                {errorBox("design")}
+                {busy !== "design" && data.designReason && (
+                  <div className="mt-6 rounded-[20px] bg-accent p-6">
+                    <p className="text-sm font-bold text-sky">AI가 고른 이유</p>
+                    <p className="mt-1.5 text-lg font-semibold leading-[1.6]">{data.designReason}</p>
+                    <p className="mt-3 text-sm text-muted-foreground">
+                      마음에 들지 않으면 다시 골라 달라고 하거나, <b>내가 작성하기</b>에서 직접 바꿀 수 있어요.
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+
+            <div className="mt-8">
+              <p className="text-lg font-bold">분위기</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">고르지 않아도 돼요.</p>
+              <div role="group" aria-label="분위기" className="mt-3 flex flex-wrap gap-2">
+                {moods.map((m) => {
+                  const on = data.mood === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => patch({ mood: on ? "" : m })}
+                      className={cn(
+                        "press rounded-full px-5 py-2.5 font-bold transition-colors duration-150",
+                        on ? "bg-primary" : "bg-card hover:bg-border",
+                      )}
+                    >
+                      {m}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <p className="mt-6 text-sm text-muted-foreground">
+              아무것도 고르지 않으면 색과 분위기를 AI가 정하도록 최종 프롬프트에 적혀요.
+            </p>
           </div>
-        )}
-        {draftError && (
-          <p role="alert" className="mt-3 rounded-xl border border-destructive/60 px-5 py-4 leading-relaxed">
-            {draftError}
-          </p>
-        )}
-        <textarea
-          id="flow"
-          disabled={drafting}
-          value={data.flow}
-          onChange={(e) => patch({ flow: e.target.value })}
-          rows={6}
-          maxLength={1500}
-          placeholder={"1. 앱을 열면 오늘 기록이 보인다\n2. 기록하기를 누르면 운동 종류와 시간을 입력하는 화면이 나온다\n3. 저장하면 처음 화면으로 돌아오고 목록에 추가된다"}
-          className="field mt-3"
-        />
-        <p className="mt-2 text-sm text-muted-foreground">
-          처음 보는 화면, 누르는 것, 그다음 나오는 화면 순서로 쓰세요. 어렵다면 AI의 제안을 받아 내 생각대로 고쳐도 됩니다.
-        </p>
+
+          <div className="lg:sticky lg:top-40 lg:self-start">
+            <DesignPreview main={main} point={point} mood={data.mood} />
+          </div>
+        </div>
+      </section>
+
+      {/* ───── 5단계: 완성하기 ───── */}
+      <section aria-labelledby="step5" hidden={data.step !== 5}>
+        <StepHead n={5} title="완성하기" sub="지금까지 정한 것을 하나의 프롬프트로 합쳐요." />
 
         <div className="mt-8 max-w-[560px]">
           <label htmlFor="appName" className="font-bold">
@@ -660,59 +1103,65 @@ export function PromptMaker() {
             onChange={(e) => patch({ appName: e.target.value })}
             maxLength={30}
             placeholder="예: 용돈 지킴이"
-            className="mt-2 h-14 w-full rounded-xl border border-input bg-background px-4 focus:border-ring focus:outline-none"
+            className={cn(inputClass, "mt-2")}
           />
-          <p className="mt-2 text-sm text-muted-foreground">비워 두면 AI가 어울리는 이름을 정해 줍니다.</p>
+          <p className="mt-2 text-sm text-muted-foreground">비워 두면 AI가 어울리는 이름을 정해 줘요.</p>
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-4">
-          {aiReady ? (
-            <button type="button" onClick={finalize} disabled={!canFinalize || finalizing || needCode} className="btn-primary">
-              {finalizing ? "AI가 정리하는 중…" : data.result ? "다시 정리하기" : "최종 프롬프트 만들기"}
-            </button>
-          ) : (
-            <button type="button" onClick={mergeByHand} disabled={!canFinalize} className="btn-primary">
-              합쳐서 최종 프롬프트 만들기
-            </button>
-          )}
-          {!finalizing && !canFinalize && (
-            <span className="text-sm text-muted-foreground">
-              {data.prompt.trim().length < 10 ? "2단계를 먼저 마쳐 주세요." : "앱을 쓰는 순서를 10자 이상 써 주세요."}
-            </span>
-          )}
-        </div>
+        <ModeTabs value={data.mode5} onChange={(m) => patch({ mode5: m })} />
 
-        {finalError && (
-          <div role="alert" className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-destructive/60 px-5 py-4 leading-relaxed">
-            <span>{finalError}</span>
-            <button type="button" onClick={mergeByHand} disabled={!canFinalize} className="text-sm font-bold underline">
-              AI 없이 합치기
+        {data.mode5 === "self" ? (
+          <>
+            <p className="mt-6 leading-relaxed">
+              내가 적은 글을 그대로 이어 붙여 프롬프트를 완성해요. 문장은 바뀌지 않아요.
+            </p>
+            <button type="button" onClick={finishSelf} disabled={!canFinish || Boolean(busy)} className="btn-primary mt-4">
+              {data.finalPrompt ? "다시 합치기" : "내 글로 프롬프트 완성하기"}
             </button>
-          </div>
+          </>
+        ) : !aiReady && ai ? (
+          <AiOff />
+        ) : (
+          <>
+            <p className="mt-6 leading-relaxed">
+              AI가 내 글을 읽고, 무엇을 누르면 무엇이 보이는지와 잘못 입력했을 때의 안내까지 더 자세하게 정리해 줘요.
+            </p>
+            <button
+              type="button"
+              onClick={finishAi}
+              disabled={!canFinish || Boolean(busy) || needCode}
+              className="btn-primary mt-4"
+            >
+              {busy === "final" ? "AI가 정리하는 중…" : data.result ? "다시 정리하기" : "AI와 함께 프롬프트 완성하기"}
+            </button>
+            {errorBox("final")}
+            {busy === "final" && (
+              <div className="mt-6">
+                <AiLoading
+                  expectedSeconds={30}
+                  messages={[
+                    "정한 기능과 화면 순서를 합치고 있어요",
+                    "어떤 디자인이 어울릴지 고르는 중이에요",
+                    "최종 프롬프트로 정리하고 있어요",
+                    "거의 다 됐어요",
+                  ]}
+                  note="보통 20~40초 걸려요. 기다리는 동안 다시 누르지 않아도 돼요."
+                />
+              </div>
+            )}
+          </>
+        )}
+        {!canFinish && (
+          <p className="mt-3 text-sm text-muted-foreground">
+            {prompt2.length < 10 ? "2단계에서 기능을 먼저 정해 주세요." : "3단계에서 화면 순서를 먼저 정해 주세요."}
+          </p>
         )}
 
-        {finalizing && (
-          <div className="mt-6">
-            <AiLoading
-              expectedSeconds={30}
-              messages={[
-                "정한 기능과 화면 순서를 합치고 있어요",
-                "어떤 디자인이 어울릴지 고르는 중이에요",
-                "최종 프롬프트로 정리하고 있어요",
-                "거의 다 됐어요",
-              ]}
-              note="보통 20~40초 걸려요. 기다리는 동안 다시 누르지 않아도 됩니다."
-            />
-          </div>
-        )}
-
-        {!finalizing && finalText && (
-          <div className="mt-10">
-            <label htmlFor="final" className="sub-title block">
-              <span>최종 프롬프트</span>
-            </label>
-            <p className="mt-1 text-sm text-muted-foreground">
-              다음 시간에 Canva Code에 붙여 넣을 글입니다. 마음에 들지 않는 부분은 직접 고치세요.
+        {busy !== "final" && data.finalPrompt.trim() && (
+          <div className="mt-12">
+            <SubTitle htmlFor="final">최종 프롬프트</SubTitle>
+            <p className="mt-1.5 text-muted-foreground">
+              다음 시간에 Canva Code에 붙여 넣을 글이에요. 마음에 들지 않는 부분은 직접 고쳐도 돼요.
             </p>
             <textarea
               id="final"
@@ -739,7 +1188,7 @@ export function PromptMaker() {
                 {data.result.assumptions.length > 0 && (
                   <div className="rounded-[20px] bg-card p-6">
                     <h3 className="font-bold">AI가 채운 기본값</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">정답이 아닙니다. 바꿔도 됩니다.</p>
+                    <p className="mt-1 text-sm text-muted-foreground">정답이 아니에요. 바꿔도 돼요.</p>
                     <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm leading-[1.65]">
                       {data.result.assumptions.map((c) => (
                         <li key={c}>{c}</li>
@@ -765,34 +1214,53 @@ export function PromptMaker() {
               </a>
             </div>
             <p className="mt-3 text-sm text-muted-foreground">
-              이 컴퓨터에만 저장됩니다. 다음 시간을 위해 TXT로도 내려받아 두세요.
+              이 컴퓨터에만 저장돼요. 다음 시간을 위해 TXT로도 내려받아 두세요.
             </p>
           </div>
         )}
       </section>
 
-      <section aria-labelledby="reset" className="border-t border-input pt-8">
+      <div className="mt-14 flex gap-3">
+        {data.step > 1 && (
+          <button type="button" onClick={() => go(data.step - 1)} className="btn-quiet">
+            이전
+          </button>
+        )}
+        {data.step < 5 && (
+          <button type="button" onClick={() => go(data.step + 1)} className="btn-primary flex-1 sm:flex-none sm:px-12">
+            다음
+          </button>
+        )}
+      </div>
+
+      <section aria-labelledby="reset" className="mt-20 border-t border-border pt-8">
         <h2 id="reset" className="font-bold">
           공용 컴퓨터라면
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">수업이 끝나면 저장된 내용을 지워 주세요.</p>
-        {confirmReset ? (
+        {confirm === "reset" ? (
           <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-            <span>모두 지워집니다. TXT로 내려받았나요?</span>
+            <span>모두 지워져요. TXT로 내려받았나요?</span>
             <button type="button" onClick={reset} className="font-bold text-destructive underline">
               모두 지우기
             </button>
-            <button type="button" onClick={() => setConfirmReset(false)} className="underline">
+            <button type="button" onClick={() => setConfirm("")} className="underline">
               취소
             </button>
           </div>
         ) : (
-          <button type="button" onClick={() => setConfirmReset(true)} disabled={isEmpty(data)} className="btn-quiet btn-sm mt-3">
+          <button
+            type="button"
+            onClick={() => setConfirm("reset")}
+            disabled={isEmpty(data)}
+            className="btn-quiet btn-sm mt-3"
+          >
             <Trash2 className="size-4" aria-hidden="true" />
             저장된 내용 지우기
           </button>
         )}
       </section>
+      </div>
     </div>
   );
 }

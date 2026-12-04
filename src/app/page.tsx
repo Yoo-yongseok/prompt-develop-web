@@ -1,19 +1,12 @@
 import Link from "next/link";
 
-/** 오늘 수업에서 하는 세 단계. /studio의 단계와 같은 순서다. */
+/** 오늘 수업에서 하는 다섯 단계. /studio의 단계와 같은 순서다. */
 const steps = [
-  {
-    title: "문제 찾기",
-    body: "관심 있는 진로 분야를 고르고, 그 분야에서 앱으로 해결할 문제를 정합니다. 떠올리기 어려우면 분야별 예시에서 고를 수 있습니다.",
-  },
-  {
-    title: "기능 정하기",
-    body: "누가 쓰는 앱인지, 어떤 문제를 푸는지 AI에게 설명합니다. AI가 제안한 기능 중에서 쓸 것을 직접 고릅니다.",
-  },
-  {
-    title: "화면 순서 정하기",
-    body: "사용자가 앱을 쓰는 순서를 적으면, AI가 고른 기능과 합쳐 최종 프롬프트로 정리해 줍니다.",
-  },
+  { title: "문제 찾기", body: "누가, 무엇 때문에 불편한지 정해요. 떠올리기 어려우면 진로 분야별 예시에서 골라요." },
+  { title: "기능 정하기", body: "문제를 해결할 기능을 직접 적거나, AI가 제안한 기능 중에서 골라요." },
+  { title: "화면 순서 정하기", body: "앱을 열어서 무엇을 차례로 하는지 화면별로 적어요." },
+  { title: "디자인 정하기", body: "메인 색과 포인트 색, 분위기를 골라요. 고른 색이 어떻게 보이는지 바로 확인해요." },
+  { title: "완성하기", body: "정한 것을 하나로 합쳐 캔바에 넣을 최종 프롬프트를 만들어요." },
 ];
 
 /** 첫 화면에 보여 주는 진행 예시. 실제 학생의 글이 아니라 설명을 위해 만든 것이다. */
@@ -34,7 +27,7 @@ export default function Home() {
             AI가 알아듣는 말로.
           </h1>
           <p className="lead mt-6 max-w-[30ch] text-foreground/85 lg:mt-8">
-            오늘 세 단계로 프롬프트를 완성하고, 다음 시간에 캔바에서 앱으로 만듭니다.
+            오늘 다섯 단계로 프롬프트를 완성하고, 다음 시간에 캔바에서 앱으로 만들어요.
           </p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <Link href="/studio" className="btn-primary">
@@ -47,7 +40,7 @@ export default function Home() {
         </div>
 
         <div className="rounded-[28px] bg-card p-6 lg:p-9">
-          <p className="text-sm font-semibold text-muted-foreground">이렇게 진행됩니다 (예시)</p>
+          <p className="text-sm font-semibold text-muted-foreground">이렇게 진행돼요 (예시)</p>
           <dl className="mt-5 space-y-6">
             <div>
               <dt className="text-sm font-bold text-sky">1. 찾은 문제</dt>
@@ -75,7 +68,7 @@ export default function Home() {
             </div>
           </dl>
           <p className="mt-6 border-t border-input pt-5 font-semibold">
-            이 셋이 합쳐져 캔바에 넣을 최종 프롬프트가 됩니다.
+            여기에 고른 색을 더하면 캔바에 넣을 최종 프롬프트가 돼요.
           </p>
         </div>
       </section>
@@ -83,7 +76,7 @@ export default function Home() {
       <section id="steps" aria-labelledby="steps-h" className="scroll-mt-16 bg-card">
         <div className="wrap section">
           <h2 id="steps-h" className="h-section">
-            오늘 할 일은 세 가지입니다
+            오늘 할 일은 다섯 가지예요
           </h2>
           <ol className="mt-10 lg:mt-14">
             {steps.map((s, i) => (

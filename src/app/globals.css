@@ -68,38 +68,39 @@
  * - 그라데이션, 글로우, 블러 장식은 쓰지 않는다.
  */
 :root {
+  /* 회색 단계는 토스의 것을 따른다: 글자 #191f28, 보조 #4e5968, 면 #f2f4f6, 선 #e5e8eb */
   --background: #ffffff;
-  --foreground: #0e1730;
-  --card: #f4f6f8;
-  --card-foreground: #0e1730;
+  --foreground: #191f28;
+  --card: #f2f4f6;
+  --card-foreground: #191f28;
   --popover: #ffffff;
-  --popover-foreground: #0e1730;
+  --popover-foreground: #191f28;
   --primary: #a9e2c8;
-  --primary-foreground: #0e1730;
-  --secondary: #f4f6f8;
-  --secondary-foreground: #0e1730;
-  --muted: #f4f6f8;
-  --muted-foreground: #3d465a;
+  --primary-foreground: #191f28;
+  --secondary: #f2f4f6;
+  --secondary-foreground: #191f28;
+  --muted: #f2f4f6;
+  --muted-foreground: #4e5968;
   --accent: #e4f6ed;
-  --accent-foreground: #0e1730;
-  --destructive: #cf2a37;
-  --border: #dfe3ea;
-  --input: #c3cad6;
+  --accent-foreground: #191f28;
+  --destructive: #e42939;
+  --border: #e5e8eb;
+  --input: #d1d6db;
   --ring: #1d7a58;
   --sky: #1d7a58;
   --chart-1: #a9e2c8;
-  --chart-2: #0e1730;
-  --chart-3: #3d465a;
-  --chart-4: #c3cad6;
-  --chart-5: #f4f6f8;
+  --chart-2: #191f28;
+  --chart-3: #4e5968;
+  --chart-4: #d1d6db;
+  --chart-5: #f2f4f6;
   --radius: 0.75rem;
-  --sidebar: #f4f6f8;
-  --sidebar-foreground: #0e1730;
+  --sidebar: #f2f4f6;
+  --sidebar-foreground: #191f28;
   --sidebar-primary: #a9e2c8;
-  --sidebar-primary-foreground: #0e1730;
+  --sidebar-primary-foreground: #191f28;
   --sidebar-accent: #e4f6ed;
-  --sidebar-accent-foreground: #0e1730;
-  --sidebar-border: #dfe3ea;
+  --sidebar-accent-foreground: #191f28;
+  --sidebar-border: #e5e8eb;
   --sidebar-ring: #1d7a58;
 }
 
@@ -142,7 +143,7 @@
   }
   /* 입력칸의 안내 글은 실제로 쓴 글과 헷갈리지 않도록 옅은 회색으로 */
   ::placeholder {
-    color: #9aa3b3;
+    color: #b0b8c1;
     opacity: 1;
     font-weight: 400;
   }
@@ -197,76 +198,89 @@
   .ai-msg {
     animation: ai-rise 0.35s ease-out both;
   }
-  /* 넓은 모니터에서 양옆이 비어 보이지 않도록 폭을 넉넉하게 잡는다 */
   .wrap {
-    @apply mx-auto w-full max-w-[1360px] px-5 sm:px-8 lg:px-12;
+    @apply mx-auto w-full max-w-[1140px] px-5 sm:px-8;
   }
   .section {
-    @apply py-[72px] lg:py-[128px];
+    @apply py-[72px] lg:py-[120px];
   }
   .h-hero {
-    @apply text-[2.375rem] font-bold leading-[1.15] tracking-[-0.02em] sm:text-[3.5rem] lg:text-[4.5rem];
+    @apply text-[2.375rem] font-bold leading-[1.25] tracking-[-0.02em] sm:text-[3.25rem] lg:text-[4rem];
   }
   .h-page {
-    @apply text-[2.125rem] font-bold leading-[1.18] tracking-[-0.02em] sm:text-5xl lg:text-[3.5rem];
+    @apply text-[2.125rem] font-bold leading-[1.25] tracking-[-0.02em] sm:text-5xl;
   }
   .h-section {
-    @apply text-[1.6875rem] font-bold leading-[1.22] tracking-[-0.015em] sm:text-4xl lg:text-[2.75rem];
+    @apply text-[1.6875rem] font-bold leading-[1.3] tracking-[-0.015em] sm:text-4xl;
   }
   .lead {
     @apply text-lg leading-[1.7] text-muted-foreground lg:text-[1.3125rem];
   }
-  /* 단계 제목: 굵은 선으로 단계를 끊고, 단계 번호 꼬리표 아래에 가장 큰 글자로 쓴다 */
-  .step-head {
-    @apply border-t-[3px] border-foreground pt-7 lg:pt-9;
-  }
+  /* 한 화면에 한 단계만 보이므로 선이나 꾸밈 없이 글자 크기만으로 제목을 세운다 */
   .step-tag {
-    @apply inline-block rounded-lg bg-primary px-3.5 py-1.5 text-base font-extrabold;
+    @apply text-base font-bold text-sky;
   }
   .step-title {
-    @apply mt-4 text-[2rem] font-extrabold leading-[1.15] tracking-[-0.02em] lg:text-[2.75rem];
+    @apply mt-2 text-[2rem] font-bold leading-[1.3] tracking-[-0.02em] lg:text-[2.5rem];
   }
-  /* 단계 안의 소제목: 글자 아래쪽에 형광펜을 그은 모양으로 본문과 구분한다 */
   .sub-title {
-    @apply text-2xl font-extrabold leading-[1.4] tracking-[-0.015em] lg:text-[1.75rem];
+    @apply text-[1.375rem] font-bold leading-[1.4] tracking-[-0.015em] lg:text-2xl;
   }
-  .sub-title > span {
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
-    box-shadow: inset 0 -0.42em 0 var(--primary);
-    padding: 0 0.12em;
-    margin: 0 -0.12em;
+  /* 누르면 살짝 작아지는 반응 */
+  .press,
+  .btn-primary,
+  .btn-quiet,
+  .chip {
+    transition-property: transform, background-color, border-color, color;
+    transition-duration: 150ms;
+  }
+  .press:active:not(:disabled),
+  .btn-primary:active:not(:disabled),
+  .btn-quiet:active:not(:disabled),
+  .chip:active:not(:disabled) {
+    transform: scale(0.97);
   }
   .btn-primary {
-    @apply inline-flex h-[52px] items-center justify-center gap-2 rounded-xl bg-primary px-6 text-base font-bold text-primary-foreground transition-colors duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex h-14 items-center justify-center gap-2 rounded-2xl bg-primary px-7 text-[1.0625rem] font-bold text-primary-foreground disabled:cursor-not-allowed disabled:bg-card disabled:text-[#b0b8c1];
   }
   .btn-primary:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--primary) 88%, var(--foreground));
+    background: color-mix(in oklab, var(--primary) 90%, var(--foreground));
   }
   .btn-quiet {
-    @apply inline-flex h-[52px] items-center justify-center gap-2 rounded-xl border border-input bg-background px-6 text-base font-semibold text-foreground transition-colors duration-150 hover:bg-card active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45;
+    @apply inline-flex h-14 items-center justify-center gap-2 rounded-2xl bg-card px-7 text-[1.0625rem] font-semibold text-[#333d4b] hover:bg-border disabled:cursor-not-allowed disabled:text-[#b0b8c1];
   }
   .btn-sm {
-    @apply h-12 px-5 text-sm;
+    @apply h-11 rounded-xl px-4 text-sm;
+  }
+  .chip {
+    @apply rounded-full bg-card px-4 py-2 font-semibold text-[#333d4b] hover:bg-border;
   }
   .panel {
     @apply rounded-[20px] bg-card;
   }
+  /* 입력칸: 테두리 대신 옅은 회색 면. 누르면 민트색 선이 생긴다 */
+  .input {
+    @apply rounded-2xl bg-card px-4 text-base transition-shadow duration-150 focus:outline-none;
+  }
   .field {
-    @apply w-full resize-y rounded-[20px] border border-input bg-background p-5 text-base leading-[1.7] transition-colors duration-150 focus:border-ring focus:outline-none;
+    @apply w-full resize-y rounded-2xl bg-card p-5 text-base leading-[1.7] transition-shadow duration-150 focus:outline-none;
+  }
+  .input:focus,
+  .field:focus {
+    box-shadow: inset 0 0 0 2px var(--ring);
   }
   .seg {
-    @apply flex gap-1 rounded-xl bg-card p-1;
+    @apply grid grid-cols-2 gap-1 rounded-2xl bg-card p-1;
   }
   .seg > button {
-    @apply rounded-lg px-4 py-2.5 text-sm font-semibold text-muted-foreground transition-colors duration-150;
+    @apply h-12 rounded-xl px-4 font-bold text-[#6b7684] transition-colors duration-150;
   }
   .seg > button:hover {
     @apply text-foreground;
   }
   .seg > button[aria-selected="true"] {
     @apply bg-background text-foreground;
-    box-shadow: 0 1px 2px rgb(14 23 48 / 0.12);
+    box-shadow: 0 1px 3px rgb(25 31 40 / 0.14);
   }
   .dark .seg > button[aria-selected="true"] {
     @apply bg-primary text-primary-foreground;
