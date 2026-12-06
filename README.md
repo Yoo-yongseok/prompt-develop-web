@@ -79,7 +79,7 @@ LLM 호출은 `src/lib/llm/`에만 있다. 모델을 바꾸려면 `client.ts` �
 | `PROMPTLAB_MODEL` | 아니오 | 최종 프롬프트 정리에 쓰는 모델. 기본값 `claude-opus-5-5` |
 | `PROMPTLAB_MODEL_LIGHT` | 아니오 | 기능 제안과 순서 제안에 쓰는 모델. 기본값 `claude-haiku-5-5` |
 | `PROMPTLAB_MAX_CONCURRENT` | 아니오 | 동시에 AI로 보내는 요청 수의 상한. 기본값 16. 넘는 요청은 서버에서 차례를 기다린다 |
-| `LIMIT_SUGGEST_PER_HOUR`, `LIMIT_FLOW_PER_HOUR`, `LIMIT_FINALIZE_PER_HOUR`, `LIMIT_TOTAL_PER_DAY` | 아니오 | 기본값 200, 200, 200, 2000. 학교는 한 반이 같은 IP로 접속하므로 IP별 한도를 학급 단위로 잡았다 |
+| `LIMIT_SUGGEST_PER_HOUR`, `LIMIT_FLOW_PER_HOUR`, `LIMIT_FINALIZE_PER_HOUR`, `LIMIT_TOTAL_PER_DAY` | 아니오 | 기본값 1000, 1000, 1000, 8000. 학교는 전교생이 같은 IP로 접속하므로 IP별 한도를 한 학년(약 210명) 단위로 잡았다 |
 
 ### 알아 둘 것
 

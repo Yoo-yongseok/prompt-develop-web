@@ -17,14 +17,15 @@ type Kind = "suggest" | "flow" | "finalize";
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
-// 학교에서는 한 반 전체가 같은 공인 IP로 접속한다. 그래서 IP별 한도는 학생 한 명이 아니라
-// 한 학급(약 30명)이 한 시간 동안 다시 시도까지 하며 쓰는 양을 기준으로 넉넉하게 잡는다.
+// 학교에서는 전교생이 같은 공인 IP로 접속한다. 그래서 IP별 한도는 학생 한 명이 아니라
+// 한 학년(약 210명)이 한 시간 안에 다시 시도까지 하며 쓰는 양을 기준으로 넉넉하게 잡는다.
+// 학생 한 명이 누르는 횟수는 화면에서 따로 막고(최종 정리 3번), 비용의 최종 상한은 Console의 지출 한도로 건다.
 const perIpPerHour: Record<Kind, number> = {
-  suggest: Number(process.env.LIMIT_SUGGEST_PER_HOUR ?? 200),
-  flow: Number(process.env.LIMIT_FLOW_PER_HOUR ?? 200),
-  finalize: Number(process.env.LIMIT_FINALIZE_PER_HOUR ?? 200),
+  suggest: Number(process.env.LIMIT_SUGGEST_PER_HOUR ?? 1000),
+  flow: Number(process.env.LIMIT_FLOW_PER_HOUR ?? 1000),
+  finalize: Number(process.env.LIMIT_FINALIZE_PER_HOUR ?? 1000),
 };
-const globalPerDay = Number(process.env.LIMIT_TOTAL_PER_DAY ?? 2000);
+const globalPerDay = Number(process.env.LIMIT_TOTAL_PER_DAY ?? 8000);
 
 const hits = new Map<string, number[]>();
 let globalHits: number[] = [];
