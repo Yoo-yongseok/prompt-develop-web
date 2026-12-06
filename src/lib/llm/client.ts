@@ -7,7 +7,13 @@ import Anthropic from "@anthropic-ai/sdk";
  */
 
 /** 기능 제안과 최종 프롬프트 정리에 쓰는 모델 */
+/** 최종 프롬프트 정리에 쓰는 모델. 디자인 완성도가 걸려 있어 가장 좋은 모델을 쓴다. */
 export const MODEL = process.env.PROMPTLAB_MODEL ?? "claude-opus-5-5";
+/**
+ * 기능 제안과 순서 제안에 쓰는 가벼운 모델. 2026-12-06에 같은 입력으로 비교했을 때
+ * 이 두 호출은 결과 차이가 작았고, 최종 정리는 형식과 말투 지시를 어겨서 바꾸지 않았다.
+ */
+export const MODEL_LIGHT = process.env.PROMPTLAB_MODEL_LIGHT ?? "claude-haiku-5-5";
 
 /**
  * 동시에 AI로 보내는 요청 수의 상한.

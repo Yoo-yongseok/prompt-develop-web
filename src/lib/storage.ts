@@ -11,6 +11,12 @@ export type Mode = "self" | "ai";
 
 export type Screen = { name: string; content: string };
 
+/**
+ * AI 최종 정리를 할 수 있는 횟수. 비용의 대부분이 이 호출에서 나오기 때문에 막는다.
+ * 브라우저에 저장하는 값이라 "저장된 내용 지우기"를 하면 다시 0이 된다(공용 PC에서 다음 학생이 막히지 않게).
+ */
+export const FINAL_AI_LIMIT = 3;
+
 export type MakerData = {
   /** 지금 보고 있는 단계 (1~5) */
   step: number;
@@ -50,6 +56,8 @@ export type MakerData = {
   // 5단계: 완성하기
   mode5: Mode;
   appName: string;
+  /** AI에게 최종 정리를 맡긴 횟수. FINAL_AI_LIMIT번까지만 할 수 있다 */
+  finalCount: number;
   result: FinalResult | null;
   finalPrompt: string;
 };
@@ -83,6 +91,7 @@ export const emptyMaker: MakerData = {
   mood: "",
   mode5: "self",
   appName: "",
+  finalCount: 0,
   result: null,
   finalPrompt: "",
 };
@@ -145,6 +154,7 @@ export function loadMaker(): MakerData {
       mood: str(d.mood),
       mode5: mode(d.mode5),
       appName: str(d.appName),
+      finalCount: typeof d.finalCount === "number" && d.finalCount > 0 ? Math.floor(d.finalCount) : 0,
       result: d.result && typeof d.result.finalPrompt === "string" ? d.result : null,
       finalPrompt: str(d.finalPrompt),
     };

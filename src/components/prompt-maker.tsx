@@ -44,6 +44,7 @@ import {
   copyText,
   downloadText,
   emptyMaker,
+  FINAL_AI_LIMIT,
   isEmpty,
   loadMaker,
   saveMaker,
@@ -513,14 +514,18 @@ export function PromptMaker() {
     showFinal();
   }
 
+  const finalLeft = Math.max(0, FINAL_AI_LIMIT - data.finalCount);
+
   const finishAi = () =>
     run("final", async () => {
+      if (finalLeft <= 0) return;
       const r = await requestFinalize(
         { prompt: prompt2, flow: flow3, appName: data.appName.trim(), design: designLines(data).join("\n") },
         code.trim(),
         signal(),
       );
-      setData((d) => ({ ...d, result: r, finalPrompt: r.finalPrompt }));
+      // 성공했을 때만 횟수를 센다. 오류로 실패한 시도는 세지 않는다.
+      setData((d) => ({ ...d, result: r, finalPrompt: r.finalPrompt, finalCount: d.finalCount + 1 }));
       showFinal();
     });
 
@@ -1146,11 +1151,16 @@ export function PromptMaker() {
             <button
               type="button"
               onClick={finishAi}
-              disabled={!canFinish || Boolean(busy) || needCode}
+              disabled={!canFinish || Boolean(busy) || needCode || finalLeft <= 0}
               className="btn-primary mt-4"
             >
               {busy === "final" ? "AI가 정리하는 중…" : data.result ? "다시 정리하기" : "AI와 함께 프롬프트 완성하기"}
             </button>
+            <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
+              {finalLeft > 0
+                ? `AI 정리는 ${FINAL_AI_LIMIT}번까지 할 수 있어요. ${finalLeft}번 남았어요.`
+                : `AI 정리 ${FINAL_AI_LIMIT}번을 모두 썼어요. 아래 최종 프롬프트를 직접 고쳐서 완성해 보세요.`}
+            </p>
             {errorBox("final")}
             {busy === "final" && (
               <div className="mt-6">
