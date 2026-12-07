@@ -409,9 +409,20 @@ export function PromptMaker() {
 
   const patch = (p: Partial<MakerData>) => setData((d) => ({ ...d, ...p }));
 
+  // 단계가 바뀔 때 새 화면이 들어오는 방향. 앞으로 가면 오른쪽에서, 뒤로 가면 왼쪽에서 들어온다.
+  const [dir, setDir] = useState<"" | "next" | "prev">("");
+
   function go(n: number) {
-    patch({ step: Math.min(5, Math.max(1, n)) });
+    const to = Math.min(5, Math.max(1, n));
+    if (to === data.step) return;
+    setDir(to > data.step ? "next" : "prev");
+    patch({ step: to });
     window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  /** 이전·다음 버튼: 눌린 모양이 보인 뒤에 화면이 넘어가도록 아주 잠깐 기다린다. */
+  function pressGo(n: number) {
+    window.setTimeout(() => go(n), 110);
   }
 
   const aiReady = ai?.aiReady ?? false;
@@ -580,7 +591,7 @@ export function PromptMaker() {
       )}
 
       {/* ───── 1단계: 문제 찾기 ───── */}
-      <section aria-labelledby="step1" hidden={data.step !== 1}>
+      <section aria-labelledby="step1" hidden={data.step !== 1} className="step-page" data-dir={dir}>
         <StepHead n={1} title="문제 찾기" sub="누가, 무엇 때문에 불편한지 정해요." />
         <ModeTabs value={data.mode1} onChange={(m) => patch({ mode1: m })} helpLabel="예시에서 고르기" />
 
@@ -709,7 +720,7 @@ export function PromptMaker() {
       </section>
 
       {/* ───── 2단계: 기능 정하기 ───── */}
-      <section aria-labelledby="step2" hidden={data.step !== 2}>
+      <section aria-labelledby="step2" hidden={data.step !== 2} className="step-page" data-dir={dir}>
         <StepHead n={2} title="기능 정하기" sub="문제를 해결하려면 앱이 무엇을 할 수 있어야 하는지 정해요." />
         <ModeTabs value={data.mode2} onChange={(m) => patch({ mode2: m })} />
 
@@ -921,7 +932,7 @@ export function PromptMaker() {
       </section>
 
       {/* ───── 3단계: 화면 순서 정하기 ───── */}
-      <section aria-labelledby="step3" hidden={data.step !== 3}>
+      <section aria-labelledby="step3" hidden={data.step !== 3} className="step-page" data-dir={dir}>
         <StepHead n={3} title="화면 순서 정하기" sub="사용자가 앱을 열어서 무엇을 차례로 하는지 정해요." />
         <ModeTabs value={data.mode3} onChange={(m) => patch({ mode3: m })} />
 
@@ -1036,7 +1047,7 @@ export function PromptMaker() {
       </section>
 
       {/* ───── 4단계: 디자인 정하기 ───── */}
-      <section aria-labelledby="step4" hidden={data.step !== 4}>
+      <section aria-labelledby="step4" hidden={data.step !== 4} className="step-page" data-dir={dir}>
         <StepHead n={4} title="디자인 정하기" sub="내 앱의 색 두 가지와 분위기를 정해요." />
         <ModeTabs value={data.mode4} onChange={(m) => patch({ mode4: m })} helpLabel="AI에게 맡기기" />
 
@@ -1112,7 +1123,7 @@ export function PromptMaker() {
       </section>
 
       {/* ───── 5단계: 완성하기 ───── */}
-      <section aria-labelledby="step5" hidden={data.step !== 5}>
+      <section aria-labelledby="step5" hidden={data.step !== 5} className="step-page" data-dir={dir}>
         <StepHead n={5} title="완성하기" sub="지금까지 정한 것을 하나의 프롬프트로 합쳐요." />
 
         <div className="mt-8 max-w-[560px]">
@@ -1249,12 +1260,12 @@ export function PromptMaker() {
 
       <div className="mt-14 flex gap-3">
         {data.step > 1 && (
-          <button type="button" onClick={() => go(data.step - 1)} className="btn-quiet">
+          <button type="button" onClick={() => pressGo(data.step - 1)} className="btn-quiet btn-step">
             이전
           </button>
         )}
         {data.step < 5 && (
-          <button type="button" onClick={() => go(data.step + 1)} className="btn-primary flex-1 sm:flex-none sm:px-12">
+          <button type="button" onClick={() => pressGo(data.step + 1)} className="btn-step btn-primary flex-1 sm:flex-none sm:px-12">
             다음
           </button>
         )}
