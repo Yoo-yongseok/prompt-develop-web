@@ -424,6 +424,10 @@ export function PromptMaker() {
 
   const aiReady = ai?.aiReady ?? false;
   const needCode = Boolean(ai?.codeRequired) && !code.trim();
+  // 수업 코드를 넣지 않아 AI 버튼이 꺼져 있을 때, 버튼 옆에 이유를 알려 준다.
+  const codeNote = needCode ? (
+    <p className="text-sm font-semibold text-sky">화면 맨 위에 수업 코드를 입력해 주세요.</p>
+  ) : null;
   const career = careers.find((c) => c.id === data.fieldId);
   const step1Done = data.who.trim().length >= 2 && data.problem.trim().length >= 5;
   const prompt2 = step2Prompt(data);
@@ -816,14 +820,17 @@ export function PromptMaker() {
               지금은 어떻게 하고 있는지, 왜 불편한지를 한두 문장 더 쓰면 더 잘 맞는 기능을 제안받아요.
             </p>
             </div>
+            <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
               type="button"
               onClick={suggest}
               disabled={data.ask.trim().length < 10 || Boolean(busy) || needCode}
-              className="btn-primary mt-5"
+              className="btn-primary"
             >
               {busy === "suggest" ? "AI가 읽는 중…" : data.suggestion ? "다시 제안받기" : "기능 제안받기"}
             </button>
+              {codeNote}
+            </div>
             {errorBox("suggest")}
 
             {busy === "suggest" && (
@@ -1042,14 +1049,17 @@ export function PromptMaker() {
             <p className="mt-6 leading-relaxed">
               2단계에서 정한 기능을 보고 AI가 순서를 먼저 써 줘요. 받은 뒤 내 생각대로 고쳐 쓰세요.
             </p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
               type="button"
               onClick={() => draftFlow()}
               disabled={Boolean(busy) || needCode || prompt2.length < 10}
-              className="btn-primary mt-4"
+              className="btn-primary"
             >
               {busy === "flow" ? "AI가 쓰는 중…" : data.flow.trim() ? "다시 제안받기" : "AI가 제안한 순서 받기"}
             </button>
+              {codeNote}
+            </div>
             {prompt2.length < 10 && <p className="mt-2 text-sm text-muted-foreground">2단계를 먼저 마쳐 주세요.</p>}
             {confirm === "draft" && (
               <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-accent px-4 py-3 text-sm">
@@ -1206,14 +1216,17 @@ export function PromptMaker() {
             <p className="mt-6 leading-relaxed">
               AI가 내 글을 읽고, 무엇을 누르면 무엇이 보이는지와 잘못 입력했을 때의 안내까지 더 자세하게 정리해 줘요.
             </p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
               type="button"
               onClick={finishAi}
               disabled={!canFinish || Boolean(busy) || needCode || finalLeft <= 0}
-              className="btn-primary mt-4"
+              className="btn-primary"
             >
               {busy === "final" ? "AI가 정리하는 중…" : data.result ? "다시 정리하기" : "AI와 함께 프롬프트 완성하기"}
             </button>
+              {codeNote}
+            </div>
             <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
               {finalLeft > 0
                 ? `AI 정리는 ${FINAL_AI_LIMIT}번까지 할 수 있어요. ${finalLeft}번 남았어요.`
