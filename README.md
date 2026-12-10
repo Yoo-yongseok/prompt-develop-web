@@ -77,18 +77,18 @@ LLM 호출은 `src/lib/llm/`에만 있다. 세 호출 모두 안내문에 프롬
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | 예 | 워크스페이스 범위로 발급한 키. 없으면 "내가 작성하기"만 쓸 수 있다 |
 | `CLASS_ACCESS_CODE` | 아니오 | 설정하면 이 코드를 입력한 사람만 AI 기능을 쓸 수 있다. 공개 배포 시 설정 권장 |
-| `PROMPTLAB_MODEL` | 아니오 | 최종 프롬프트 정리에 쓰는 모델. 기본값 `claude-sonnet-5-5` |
+| `PROMPTLAB_MODEL` | 아니오 | 최종 프롬프트 정리에 쓰는 모델. 기본값 `claude-opus-5-5` |
 | `PROMPTLAB_MODEL_LIGHT` | 아니오 | 기능 제안과 순서 제안에 쓰는 모델. 기본값 `claude-haiku-5-5` |
 | `PROMPTLAB_MAX_CONCURRENT` | 아니오 | 동시에 AI로 보내는 요청 수의 상한. 기본값 16. 넘는 요청은 서버에서 차례를 기다린다 |
 | `LIMIT_SUGGEST_PER_HOUR`, `LIMIT_FLOW_PER_HOUR`, `LIMIT_FINALIZE_PER_HOUR`, `LIMIT_TOTAL_PER_DAY` | 아니오 | 기본값 1000, 1000, 1000, 8000. 학교는 전교생이 같은 IP로 접속하므로 IP별 한도를 한 학년(약 210명) 단위로 잡았다 |
 
 ### 최종 정리 모델 바꾸기
 
-기본은 Sonnet 5.5다(2026-12-10에 비용 때문에 Opus 5.5에서 내렸다). 최종 정리 1회 비용은 Sonnet 약 $0.02, Opus 약 $0.04다.
+기본은 Opus 5.5다. 최종 정리 1회 비용은 Opus 약 $0.04, Sonnet 약 $0.02다(2026-12-10에 잰 값).
 
-Opus로 올리려면 코드를 고치지 않고 Vercel에서 환경변수만 바꾼다.
+비용이 부담되어 Sonnet으로 내리려면 코드를 고치지 않고 Vercel에서 환경변수만 바꾼다.
 
-1. Vercel 프로젝트 → Settings → Environment Variables에서 `PROMPTLAB_MODEL`을 `claude-opus-5-5`로 추가한다(Production).
+1. Vercel 프로젝트 → Settings → Environment Variables에서 `PROMPTLAB_MODEL`을 `claude-sonnet-5-5`로 추가한다(Production).
 2. Deployments에서 가장 최근 배포를 Redeploy한다. 환경변수는 다시 배포해야 적용된다.
 3. 되돌리려면 그 환경변수를 지우고 다시 배포한다.
 
