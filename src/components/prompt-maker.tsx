@@ -1,26 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  Check,
-  Clapperboard,
-  Coffee,
-  Copy,
-  Download,
-  Dumbbell,
-  ExternalLink,
-  Gamepad2,
-  GraduationCap,
-  Leaf,
-  Music,
-  PawPrint,
-  PiggyBank,
-  Plane,
-  Shirt,
-  Sofa,
-  Trash2,
-  type LucideIcon,
-} from "lucide-react";
+import { Check, type LucideIcon, Clapperboard, Coffee, Copy, Download, Dumbbell, ExternalLink, Gamepad2, GraduationCap, Leaf, Lightbulb, Music, PawPrint, PiggyBank, Plane, Shirt, Sofa, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AiLoading } from "@/components/ai-loading";
 import { careers, noCareerYet } from "@/content/careers";
@@ -197,17 +178,24 @@ function ModeTabs({
 
 /** 프롬프트 쓰는 법을 알려 주는 짧은 도움말. 아쉬운 예와 좋은 예를 나란히 보여 준다. */
 function Tip({ rule, weak, good }: { rule: string; weak: string; good: string }) {
+  // 읽는 곳은 옅은 파란 면, 쓰는 곳은 회색 틀에 흰 칸. 안에 상자를 두지 않아 입력 칸으로 보이지 않게 한다.
   return (
-    <div className="mt-6 rounded-[20px] bg-card p-5 sm:p-6">
-      <p className="text-lg font-bold">{rule}</p>
-      <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl bg-background p-4">
-          <dt className="text-sm font-bold text-muted-foreground">이렇게 쓰면 아쉬워요</dt>
-          <dd className="mt-1.5 text-muted-foreground line-through decoration-muted-foreground/60">{weak}</dd>
+    <div className="mt-7 rounded-[24px] bg-accent p-6 sm:p-7">
+      <p className="inline-flex items-center gap-1.5 rounded-full bg-background px-3 py-1 text-sm font-bold text-sky">
+        <Lightbulb className="size-4" strokeWidth={2.5} aria-hidden="true" />
+        쓰는 법
+      </p>
+      <p className="mt-3 text-xl font-bold leading-snug">{rule}</p>
+      <dl className="mt-5 space-y-3 border-t border-sky/15 pt-5">
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-3">
+          <dt className="w-fit shrink-0 rounded-md text-center sm:w-[4.75rem] bg-background px-2 py-0.5 text-sm font-bold text-muted-foreground">
+            아쉬운 예
+          </dt>
+          <dd className="text-muted-foreground line-through decoration-muted-foreground/60">{weak}</dd>
         </div>
-        <div className="rounded-xl bg-accent p-4">
-          <dt className="text-sm font-bold text-sky">이렇게 쓰면 좋아요</dt>
-          <dd className="mt-1.5 font-semibold">{good}</dd>
+        <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-3">
+          <dt className="w-fit shrink-0 rounded-md text-center sm:w-[4.75rem] bg-sky px-2 py-0.5 text-sm font-bold text-white">좋은 예</dt>
+          <dd className="font-semibold">{good}</dd>
         </div>
       </dl>
     </div>
@@ -379,7 +367,7 @@ export function PromptMaker() {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const [custom, setCustom] = useState("");
-  const [confirm, setConfirm] = useState<"" | "fill" | "draft" | "reset">("");
+  const [confirm, setConfirm] = useState<"" | "fill" | "draft" | "clear" | "reset">("");
 
   const aborter = useRef<AbortController | null>(null);
   const finalRef = useRef<HTMLTextAreaElement>(null);
@@ -412,11 +400,20 @@ export function PromptMaker() {
   // 단계가 바뀔 때 새 화면이 들어오는 방향. 앞으로 가면 오른쪽에서, 뒤로 가면 왼쪽에서 들어온다.
   const [dir, setDir] = useState<"" | "next" | "prev">("");
 
+  /**
+   * 2단계 "AI에게 보낼 글"이 비어 있으면 1단계 내용을 미리 넣어 준다.
+   * 학생이 이미 쓴 글이 있으면 건드리지 않는다. 다시 불러오려면 "1단계 내용 가져오기"를 누른다.
+   */
+  function autoAsk(): Partial<MakerData> {
+    const ready = data.who.trim().length >= 2 && data.problem.trim().length >= 5;
+    return ready && !data.ask.trim() ? { ask: askTemplate(data.who, data.problem) } : {};
+  }
+
   function go(n: number) {
     const to = Math.min(5, Math.max(1, n));
     if (to === data.step) return;
     setDir(to > data.step ? "next" : "prev");
-    patch({ step: to });
+    patch({ step: to, ...(to === 2 && data.mode2 === "ai" ? autoAsk() : {}) });
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
@@ -504,6 +501,13 @@ export function PromptMaker() {
   function applyTemplate(id: string) {
     const t = screenTemplates.find((x) => x.id === id);
     if (t) patch({ screens: t.screens.map(([name, content]) => ({ name, content })) });
+  }
+
+  const screensEmpty = data.screens.every((x) => !x.name.trim() && !x.content.trim());
+
+  function clearScreens() {
+    setConfirm("");
+    patch({ screens: data.screens.map(() => ({ name: "", content: "" })) });
   }
 
   function draftFlow(force = false) {
@@ -619,7 +623,7 @@ export function PromptMaker() {
                     onClick={() => patch({ fieldId: on ? "" : c.id })}
                     className={cn(
                       "press flex items-center gap-2.5 rounded-2xl px-4 py-4 text-left font-semibold transition-colors duration-150",
-                      on ? "bg-primary" : "bg-card hover:bg-border",
+                      on ? "bg-primary text-primary-foreground" : "bg-card hover:bg-border",
                     )}
                   >
                     <Icon className="size-5 shrink-0" aria-hidden="true" />
@@ -630,7 +634,7 @@ export function PromptMaker() {
             </div>
 
             {career ? (
-              // 예시는 민트색 바탕의 구역에 흰 카드로 올려, 아래 입력칸과 한눈에 구분되게 한다.
+              // 예시는 옅은 파란 바탕의 구역에 흰 카드로 올려, 아래 입력칸과 한눈에 구분되게 한다.
               <div className="mt-6 rounded-[24px] bg-accent p-5 sm:p-7 lg:p-8">
                 <h3 className="text-2xl font-extrabold tracking-[-0.015em] lg:text-[1.75rem]">
                   {career.field}에서 이런 문제는 어때요?
@@ -654,7 +658,7 @@ export function PromptMaker() {
                         )}
                       >
                         <span className="flex items-center justify-between gap-3">
-                          <span className="rounded-lg bg-primary px-2.5 py-1 text-sm font-bold">{s.who}</span>
+                          <span className="rounded-lg bg-accent px-2.5 py-1 text-sm font-bold text-sky">{s.who}</span>
                           <span
                             className={cn(
                               "grid size-7 shrink-0 place-items-center rounded-full border-2",
@@ -681,7 +685,7 @@ export function PromptMaker() {
         )}
 
         <SubTitle className="mt-12">내 앱은 이렇게 정해요</SubTitle>
-        <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="write-box mt-5 grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div>
             <label htmlFor="who" className="font-bold">
               누가 쓰는 앱인가요?
@@ -703,7 +707,7 @@ export function PromptMaker() {
               id="problem"
               value={data.problem}
               onChange={(e) => patch({ problem: e.target.value })}
-              rows={2}
+              rows={3}
               maxLength={300}
               placeholder="예: 운동을 시작해도 얼마나 했는지 눈에 보이지 않아 금방 그만두게 된다."
               className="field mt-2"
@@ -722,7 +726,7 @@ export function PromptMaker() {
       {/* ───── 2단계: 기능 정하기 ───── */}
       <section aria-labelledby="step2" hidden={data.step !== 2} className="step-page" data-dir={dir}>
         <StepHead n={2} title="기능 정하기" sub="문제를 해결하려면 앱이 무엇을 할 수 있어야 하는지 정해요." />
-        <ModeTabs value={data.mode2} onChange={(m) => patch({ mode2: m })} />
+        <ModeTabs value={data.mode2} onChange={(m) => patch({ mode2: m, ...(m === "ai" ? autoAsk() : {}) })} />
 
         {data.mode2 === "self" ? (
           <>
@@ -733,11 +737,12 @@ export function PromptMaker() {
             />
             <SubTitle className="mt-10">꼭 필요한 기능을 적어 보세요</SubTitle>
             <p className="mt-1.5 text-muted-foreground">한 개만 적어도 돼요. 두세 개면 충분해요.</p>
-            <div className="mt-4 space-y-3">
+            <div className="write-box mt-4">
+            <div className="space-y-3">
               {data.selfFeatures.map((f, i) => (
                 <div key={i} className="flex items-center gap-3">
                   <span
-                    className="grid size-10 shrink-0 place-items-center rounded-full bg-primary font-bold"
+                    className="grid size-10 shrink-0 place-items-center rounded-full bg-primary font-bold text-primary-foreground"
                     aria-hidden="true"
                   >
                     {i + 1}
@@ -758,7 +763,7 @@ export function PromptMaker() {
                 </div>
               ))}
             </div>
-            <p className="mt-5 font-bold">무엇을 쓸지 모르겠다면 눌러 보세요</p>
+            <p className="mt-6 font-bold">무엇을 쓸지 모르겠다면 눌러 보세요</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {featureIdeas.map((idea) => (
                 <button
@@ -772,12 +777,14 @@ export function PromptMaker() {
               ))}
             </div>
             <p className="mt-2 text-sm text-muted-foreground">빈 칸에 들어가요. 들어간 뒤 내 앱에 맞게 고쳐 쓰세요.</p>
+            </div>
           </>
         ) : !aiReady && ai ? (
           <AiOff />
         ) : (
           <>
-            <div className="mt-8 flex flex-wrap items-end justify-between gap-3">
+            <div className="write-box mt-8">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <label htmlFor="ask" className="font-bold">
                 AI에게 보낼 글
               </label>
@@ -808,6 +815,7 @@ export function PromptMaker() {
             <p className="mt-2 text-sm text-muted-foreground">
               지금은 어떻게 하고 있는지, 왜 불편한지를 한두 문장 더 쓰면 더 잘 맞는 기능을 제안받아요.
             </p>
+            </div>
             <button
               type="button"
               onClick={suggest}
@@ -916,14 +924,16 @@ export function PromptMaker() {
                 : "1단계의 문제와 방금 적은 기능이 이렇게 이어져요."}
             </p>
             {data.mode2 === "ai" ? (
+              <div className="write-box mt-3 !p-3 sm:!p-4">
               <textarea
                 id="prompt"
                 value={data.prompt}
                 onChange={(e) => patch({ prompt: e.target.value })}
                 rows={7}
                 maxLength={4000}
-                className="field mt-3"
+                className="field"
               />
+              </div>
             ) : (
               <pre className="mt-3 whitespace-pre-wrap rounded-[20px] bg-card p-5 font-sans leading-[1.7]">{prompt2}</pre>
             )}
@@ -944,7 +954,7 @@ export function PromptMaker() {
               good="기록하기를 누르면 금액을 넣는 화면이 나오고, 저장하면 처음 화면으로 돌아온다."
             />
             <p className="mt-8 font-bold">내 앱과 비슷한 틀을 골라 시작해도 돼요</p>
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               {screenTemplates.map((t) => (
                 <button
                   key={t.id}
@@ -955,37 +965,72 @@ export function PromptMaker() {
                   {t.name}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => setConfirm("clear")}
+                disabled={screensEmpty}
+                className="press inline-flex items-center gap-1.5 rounded-full px-3 py-2 font-semibold text-muted-foreground hover:bg-card disabled:cursor-not-allowed disabled:text-[#b0b8c1] disabled:hover:bg-transparent sm:ml-auto"
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                전체 지우기
+              </button>
             </div>
+            {confirm === "clear" && (
+              <div role="alert" className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-accent px-4 py-3 text-sm">
+                <span>화면 세 칸에 쓴 내용이 모두 지워져요.</span>
+                <button type="button" className="font-bold underline" onClick={clearScreens}>
+                  지우기
+                </button>
+                <button type="button" className="underline" onClick={() => setConfirm("")}>
+                  취소
+                </button>
+              </div>
+            )}
             <p className="mt-2 text-sm text-muted-foreground">화면 세 칸이 채워져요. 내 앱에 맞게 고쳐 쓰세요.</p>
-            <div className="mt-5 grid gap-4 lg:grid-cols-3">
+            <div className="mt-5 space-y-4">
               {data.screens.map((s, i) => (
-                <div key={i} className="rounded-[20px] bg-card p-5">
-                  <label htmlFor={`sn${i}`} className="flex items-center gap-2.5 font-bold">
-                    <span className="grid size-8 place-items-center rounded-full bg-primary text-sm" aria-hidden="true">
+                <div key={i} className="write-box">
+                  <p className="flex items-center gap-3 text-lg font-bold">
+                    <span className="grid size-9 place-items-center rounded-full bg-primary text-base text-primary-foreground" aria-hidden="true">
                       {i + 1}
                     </span>
                     화면 {i + 1}
-                  </label>
-                  <input
-                    id={`sn${i}`}
-                    value={s.name}
-                    onChange={(e) => setScreen(i, "name", e.target.value)}
-                    maxLength={30}
-                    placeholder={["예: 첫 화면", "예: 기록하기", "예: 결과"][i]}
-                    className="input mt-3 h-12 w-full bg-background"
-                  />
-                  <label htmlFor={`sc${i}`} className="sr-only">
-                    화면 {i + 1}에 보이는 것
-                  </label>
-                  <textarea
-                    id={`sc${i}`}
-                    value={s.content}
-                    onChange={(e) => setScreen(i, "content", e.target.value)}
-                    rows={3}
-                    maxLength={200}
-                    placeholder="이 화면에 보이는 것, 누르는 것"
-                    className="field mt-2 bg-background"
-                  />
+                  </p>
+                  <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                    <div>
+                      <label htmlFor={`sn${i}`} className="text-sm font-bold text-muted-foreground">
+                        화면 이름
+                      </label>
+                      <input
+                        id={`sn${i}`}
+                        value={s.name}
+                        onChange={(e) => setScreen(i, "name", e.target.value)}
+                        maxLength={30}
+                        placeholder={["예: 첫 화면", "예: 기록하기", "예: 결과"][i]}
+                        className={cn(inputClass, "mt-2")}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor={`sc${i}`} className="text-sm font-bold text-muted-foreground">
+                        이 화면에 보이는 것, 누르는 것
+                      </label>
+                      <textarea
+                        id={`sc${i}`}
+                        value={s.content}
+                        onChange={(e) => setScreen(i, "content", e.target.value)}
+                        rows={3}
+                        maxLength={200}
+                        placeholder={
+                          [
+                            "예: 오늘 쓴 돈 목록과 기록하기 버튼이 보인다",
+                            "예: 금액을 넣고 저장을 누른다",
+                            "예: 저장하면 첫 화면으로 돌아오고 목록에 추가된다",
+                          ][i]
+                        }
+                        className="field mt-2"
+                      />
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1027,7 +1072,8 @@ export function PromptMaker() {
               </div>
             )}
             {errorBox("flow")}
-            <label htmlFor="flow" className="mt-6 block font-bold">
+            <div className="write-box mt-6">
+            <label htmlFor="flow" className="block font-bold">
               앱을 쓰는 순서
             </label>
             <textarea
@@ -1042,6 +1088,7 @@ export function PromptMaker() {
               }
               className="field mt-2"
             />
+            </div>
           </>
         )}
       </section>
@@ -1055,7 +1102,7 @@ export function PromptMaker() {
           <div>
             {data.mode4 === "self" ? (
               <>
-                <p className="rounded-[20px] bg-card px-6 py-5 text-lg font-bold">
+                <p className="rounded-[20px] bg-accent px-6 py-5 text-lg font-bold">
                   색은 두 가지면 충분해요. 넓은 바탕에 쓸 메인 색 하나, 버튼과 강조에 쓸 포인트 색 하나.
                 </p>
                 <div className="mt-7 space-y-8">
@@ -1103,7 +1150,7 @@ export function PromptMaker() {
                       onClick={() => patch({ mood: on ? "" : m })}
                       className={cn(
                         "press rounded-full px-5 py-2.5 font-bold transition-colors duration-150",
-                        on ? "bg-primary" : "bg-card hover:bg-border",
+                        on ? "bg-primary text-primary-foreground" : "bg-card hover:bg-border",
                       )}
                     >
                       {m}
@@ -1126,7 +1173,7 @@ export function PromptMaker() {
       <section aria-labelledby="step5" hidden={data.step !== 5} className="step-page" data-dir={dir}>
         <StepHead n={5} title="완성하기" sub="지금까지 정한 것을 하나의 프롬프트로 합쳐요." />
 
-        <div className="mt-8 max-w-[560px]">
+        <div className="write-box mt-8 max-w-[560px]">
           <label htmlFor="appName" className="font-bold">
             앱 이름
           </label>
@@ -1201,6 +1248,7 @@ export function PromptMaker() {
             <p className="mt-1.5 text-muted-foreground">
               다음 시간에 Canva Code에 붙여 넣을 글이에요. 마음에 들지 않는 부분은 직접 고쳐도 돼요.
             </p>
+            <div className="write-box mt-3 !p-3 sm:!p-4">
             <textarea
               id="final"
               ref={finalRef}
@@ -1208,8 +1256,9 @@ export function PromptMaker() {
               onChange={(e) => patch({ finalPrompt: e.target.value })}
               rows={18}
               maxLength={6000}
-              className="field mt-3"
+              className="field"
             />
+            </div>
 
             {data.result && (data.result.changes.length > 0 || data.result.assumptions.length > 0) && (
               <div className="mt-5 grid gap-5 lg:grid-cols-2">

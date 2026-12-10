@@ -50,7 +50,7 @@ export default function Home() {
               <dt className="text-sm font-bold text-sky">2. 고른 기능</dt>
               <dd className="mt-2 flex flex-wrap gap-2">
                 {example.features.map((f) => (
-                  <span key={f} className="rounded-lg bg-primary px-3 py-1.5 font-semibold">
+                  <span key={f} className="rounded-lg bg-accent px-3 py-1.5 font-semibold text-sky">
                     {f}
                   </span>
                 ))}
@@ -84,7 +84,7 @@ export default function Home() {
                 key={s.title}
                 className="grid gap-3 border-t border-input py-8 last:border-b lg:grid-cols-[80px_minmax(0,4fr)_minmax(0,7fr)] lg:items-baseline lg:gap-10 lg:py-10"
               >
-                <span className="grid size-12 place-items-center rounded-full bg-primary text-xl font-bold" aria-hidden="true">
+                <span className="grid size-12 place-items-center rounded-full bg-primary text-xl font-bold text-primary-foreground" aria-hidden="true">
                   {i + 1}
                 </span>
                 <h3 className="text-2xl font-bold tracking-[-0.015em] lg:text-[2rem]">{s.title}</h3>
