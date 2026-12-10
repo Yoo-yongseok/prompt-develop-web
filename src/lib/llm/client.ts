@@ -6,9 +6,11 @@ import Anthropic from "@anthropic-ai/sdk";
  * 모델이나 제공사를 바꿀 때 여기와 suggest.ts, finalize.ts만 고치면 된다.
  */
 
-/** 기능 제안과 최종 프롬프트 정리에 쓰는 모델 */
-/** 최종 프롬프트 정리에 쓰는 모델. 디자인 완성도가 걸려 있어 가장 좋은 모델을 쓴다. */
-export const MODEL = process.env.PROMPTLAB_MODEL ?? "claude-opus-5-5";
+/**
+ * 최종 프롬프트 정리에 쓰는 모델. 비용 때문에 Sonnet을 기본으로 쓴다(1회 약 $0.02, Opus는 약 $0.04).
+ * 더 좋은 결과가 필요하면 환경변수 PROMPTLAB_MODEL을 claude-opus-5-5로 둔다.
+ */
+export const MODEL = process.env.PROMPTLAB_MODEL ?? "claude-sonnet-5-5";
 /**
  * 기능 제안과 순서 제안에 쓰는 가벼운 모델. 2026-12-06에 같은 입력으로 비교했을 때
  * 이 두 호출은 결과 차이가 작았고, 최종 정리는 형식과 말투 지시를 어겨서 바꾸지 않았다.
