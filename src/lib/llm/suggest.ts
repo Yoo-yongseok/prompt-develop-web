@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { callAi, getClient, MODEL_LIGHT } from "./client";
+import { cachedSystem, callAi, getClient, logUsage, MODEL_LIGHT } from "./client";
 import type { Suggestion } from "./protocol";
 
 /** 2단계: 학생이 쓴 사용 대상과 문제를 읽고 기능을 제안한다. 어떤 기능을 쓸지는 학생이 고른다. */
@@ -47,7 +47,7 @@ export async function suggestFeatures(
     getClient().messages.parse({
       model: MODEL_LIGHT,
       max_tokens: 8000,
-      system: SYSTEM,
+      system: cachedSystem(SYSTEM),
       messages: [
         { role: "user", content: `<학생의_글>\n${prompt}\n</학생의_글>` },
       ],
@@ -55,6 +55,7 @@ export async function suggestFeatures(
     }),
   );
 
+  logUsage("suggest", MODEL_LIGHT, response.usage);
   if (response.stop_reason === "refusal")
     return { ok: false, reason: "refused" };
   if (response.stop_reason === "max_tokens")

@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { callAi, getClient, MODEL } from "./client";
+import { cachedSystem, callAi, getClient, logUsage, MODEL } from "./client";
 import { assembleFinal, MOBILE_RULE, type FinalResult } from "./protocol";
 import type { LlmResult } from "./suggest";
 
@@ -58,7 +58,7 @@ export async function finalizePrompt(
     getClient().messages.parse({
       model: MODEL,
       max_tokens: 8000,
-      system: SYSTEM,
+      system: cachedSystem(SYSTEM),
       messages: [
         {
           role: "user",
@@ -69,6 +69,7 @@ export async function finalizePrompt(
     }),
   );
 
+  logUsage("finalize", MODEL, response.usage);
   if (response.stop_reason === "refusal")
     return { ok: false, reason: "refused" };
   if (response.stop_reason === "max_tokens")

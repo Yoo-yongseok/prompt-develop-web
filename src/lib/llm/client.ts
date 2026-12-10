@@ -136,3 +136,18 @@ export function describeError(error: unknown): {
     retryable: false,
   };
 }
+
+/**
+ * 매번 똑같이 보내는 안내문을 Anthropic 쪽에 5분 동안 저장해 두고(프롬프트 캐싱) 다음 호출부터 싸게 읽는다.
+ * 안내문은 호출마다 한 글자도 달라지면 안 된다. 날짜나 학생 글을 안내문에 넣지 말 것.
+ */
+export function cachedSystem(text: string): Anthropic.TextBlockParam[] {
+  return [{ type: "text", text, cache_control: { type: "ephemeral" } }];
+}
+
+/** 호출마다 쓴 토큰 수를 서버 기록에 남긴다. 학생이 쓴 글은 남기지 않는다. */
+export function logUsage(kind: string, model: string, usage: Anthropic.Usage) {
+  console.log(
+    `[ai] ${kind} ${model} input=${usage.input_tokens} cache_write=${usage.cache_creation_input_tokens ?? 0} cache_read=${usage.cache_read_input_tokens ?? 0} output=${usage.output_tokens}`,
+  );
+}
